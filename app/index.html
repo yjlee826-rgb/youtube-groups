@@ -157,6 +157,15 @@ button.sec{width:100%;text-align:left}
 .pcard .thumb{border-radius:10px}
 .more-link{color:var(--dot);font-size:14px;font-weight:600}
 .hint{color:var(--sub);font-size:13px;padding:0 18px 6px}
+/* 시작 화면: 새 영상을 다 확인할 때까지 가려 두었다가 한 번에 보여 줌 */
+#splash{position:fixed;inset:0;z-index:60;background:var(--bur);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:opacity .25s}
+#splash.off{opacity:0;pointer-events:none}
+#splash img{width:84px;height:84px;margin-bottom:16px}
+#splash .bm{color:var(--gold);opacity:.85;font-size:15px}
+#splash .wm{color:var(--gold);font-size:52px;line-height:1.15}
+#splash .sbar{display:block;width:168px;height:2px;border-radius:1px;background:rgba(228,196,126,.22);margin-top:36px;overflow:hidden}
+#splash .sbar u{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+#splash em{font-style:normal;color:var(--onbur);font-size:13px;margin-top:12px;font-variant-numeric:tabular-nums}
 /* 홈의 주 버튼: 새 영상 모두 보기 (골드 테두리 알약) */
 .newcta{display:flex;align-items:center;justify-content:center;gap:4px;width:calc(100% - 36px);margin:22px 18px 16px;height:52px;border-radius:26px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dot) 65%,transparent);color:var(--dot);font-size:16px;font-weight:600}
 .newcta b{font-weight:800}
@@ -285,9 +294,10 @@ button.sec{width:100%;text-align:left}
 <body>
 <div class="app" id="app"></div>
 <div class="toast" id="toast"></div>
+<div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05a';
+const VER = '2026-12-05b';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -460,7 +470,7 @@ function codeLogin() {
 }
 function login() {
   codeLogin().then(ok => {
-    authNeeded = false; render(); sync();
+    authNeeded = false; if (!data) gateOn(); render(); sync();
     // 예전에 이미 허용한 계정이면 구글이 열쇠를 다시 안 줄 수 있음 → 허용을 한 번 지우고 다시 받음
     if (!ok) toast('로그인 유지를 켜려면 한 번 더 눌러 주세요', '다시', () => google.accounts.oauth2.revoke(token, () => login()));
     else toast('이제 로그인이 유지됩니다');
@@ -673,17 +683,17 @@ async function latestOf(id) {
     return e === 404 ? { t: 0, items: [], at: Date.now() } : null;   // 네트워크·한도 오류면 예전 값을 그대로 둠
   }
 }
+const isStale = s => !latest[s.id] || !latest[s.id].items || Date.now() - latest[s.id].at > 15 * 60000;
 async function loadLatest(force) {
   if (Date.now() - quotaHit < 600000) return;
-  const stale = known().filter(s => force || !latest[s.id] || !latest[s.id].items || Date.now() - latest[s.id].at > 15 * 60000);
-  for (let i = 0; i < stale.length; i += 8) {
-    const part = stale.slice(i, i + 8);
-    const r = await Promise.all(part.map(s => latestOf(s.id)));
-    part.forEach((s, k) => { if (r[k]) latest[s.id] = r[k]; });
-    keep('latest', latest);
-    render();
-    if (Date.now() - quotaHit < 600000) break;
-  }
+  const stale = known().filter(s => force || isStale(s));
+  if (!stale.length) return;
+  // 받는 도중에는 화면의 목록을 건드리지 않음: 다 받은 뒤 한 번에 바꿔 끼워서, 목록이 계속 바뀌어 보이지 않게
+  const next = {}; let i = 0;
+  prog.total += stale.length; gateShow();
+  const worker = async () => { while (i < stale.length && Date.now() - quotaHit >= 600000) { const s0 = stale[i++], r = await latestOf(s0.id); if (r) next[s0.id] = r; prog.n++; gateShow(); } };
+  try { await Promise.all(Array.from({ length: Math.min(24, stale.length) }, worker)); }
+  finally { Object.assign(latest, next); keep('latest', latest); }
 }
 
 /* ---------- 가져오기 (주소 #import=…, 저장소에는 데이터 없음) ---------- */
@@ -710,7 +720,13 @@ function takeShare() { const u = load('share', null); if (!u) return; localStora
 
 /* ---------- 시작 ---------- */
 // 연결이 끊겨도 저장된 목록은 그대로 보여 주고, 아래에 '다시 연결' 버튼만 띄움
-function needAuth() { authNeeded = true; if (!data) view = { name: 'auth' }; render(); }
+// 가림막: 앱을 켤 때(그리고 홈으로 돌아왔는데 확인할 게 있을 때) 새 영상을 다 확인한 뒤 화면을 한 번에 보여 줌
+const $sp = document.getElementById('splash');
+let prog = { n: 0, total: 0 }, gated = true, gateT = setTimeout(() => gateOff(), 7000);   // 7초가 지나면 저장해 둔 화면이라도 보여 줌
+function gateShow() { if (!gated) return; $sp.querySelector('u').style.width = prog.total ? Math.round(prog.n / prog.total * 100) + '%' : '0'; document.getElementById('sptxt').textContent = prog.total ? `새 영상 확인 중 ${prog.n}/${prog.total}` : '불러오는 중'; }
+function gateOn() { prog = { n: 0, total: 0 }; gated = true; gateShow(); $sp.classList.remove('off'); clearTimeout(gateT); gateT = setTimeout(() => gateOff(), 7000); }
+function gateOff() { gated = false; clearTimeout(gateT); $sp.classList.add('off'); }
+function needAuth() { authNeeded = true; if (!data) view = { name: 'auth' }; render(); gateOff(); }
 async function start() {
   const t = load('tok', null);
   if (t && t.scope === SCOPES && Date.now() < t.tokenExp) { token = t.token; tokenExp = t.tokenExp; }
@@ -723,6 +739,9 @@ let syncing = false;
 async function sync(full = true) {
   if (syncing) return; syncing = true;
   try {
+    // 이미 아는 채널의 새 영상 확인을 드라이브·구독 목록과 동시에 시작 (기다리는 시간을 줄임)
+    let authErr = false;
+    const early = data && subs.length ? loadLatest(false).catch(e => { if (e === 'auth') authErr = true; }) : null;
     const remote = await driveLoad();
     if (remote) { if (!data) data = remote; else if (remote.updated !== data.updated) merge(remote); base = remote.updated || 0; keep('base', base); }
     if (!data) data = { v: 1, updated: 0 };
@@ -731,21 +750,24 @@ async function sync(full = true) {
     keep('data', data); syncedAt = Date.now();
     if (dirty) await driveSave();
     if (view.name === 'loading' || view.name === 'auth') view = { name: 'home' };
-    render();
-    if (full) { await loadSubs(); await loadExtra(); fullAt = Date.now(); render(); loadPls().then(() => { render(); takeShare(); }).catch(() => {}); }
-    else takeShare();
-    await loadLatest(false);
-  } catch (e) { if (e === 'auth') needAuth(); else toast('불러오기 실패'); }
-  syncing = false;
+    let plsP = null;
+    if (full) { await loadSubs(); await loadExtra(); fullAt = Date.now(); plsP = loadPls().catch(() => {}); }
+    await early; if (authErr) throw 'auth';
+    await loadLatest(false);   // 새로 구독한 채널처럼 아직 못 받은 것만
+    await plsP;
+    render(); takeShare();   // 화면은 다 끝난 뒤 한 번만 바꿈
+  } catch (e) { if (e === 'auth') needAuth(); else { toast('불러오기 실패'); render(); } }
+  syncing = false; gateOff();
 }
 // 앱은 며칠씩 켜진 채로 남으므로, 화면으로 돌아올 때마다 다시 맞춤 (구독 목록은 5분, 그룹은 1분 간격)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') return flush();
   if (!data) return;
   if (view.name === 'plv') { stale(view.id); refreshPlv(0); } else if (view.name === 'pl') refreshPls();
+  if (view.name === 'home' && !document.querySelector('.dlg') && known().some(isStale)) gateOn();
   if (Date.now() - fullAt > 300000) sync(true);
   else if (Date.now() - syncedAt > 60000) sync(false);
-  else { if (dirty) driveSave().catch(() => {}); loadLatest(false).then(render).catch(e => e === 'auth' && needAuth()); }
+  else { if (dirty) driveSave().catch(() => {}); loadLatest(false).then(render).catch(e => e === 'auth' && needAuth()).finally(gateOff); }
 });
 
 /* ---------- 동작 ---------- */
