@@ -157,6 +157,26 @@ button.sec{width:100%;text-align:left}
 .pcard .thumb{border-radius:10px}
 .more-link{color:var(--dot);font-size:14px;font-weight:600}
 .hint{color:var(--sub);font-size:13px;padding:0 18px 6px}
+/* 홈의 주 버튼: 새 영상 모두 보기 (골드 테두리 알약) */
+.newcta{display:flex;align-items:center;justify-content:center;gap:4px;width:calc(100% - 36px);margin:22px 18px 16px;height:52px;border-radius:26px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dot) 65%,transparent);color:var(--dot);font-size:16px;font-weight:600}
+.newcta b{font-weight:800}
+.newcta svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.newcta.none{box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-weight:500}
+/* 새 영상 화면 */
+.fsec{display:flex;align-items:baseline;gap:8px;padding:20px 18px 6px}
+.fsec h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.3px}
+.fsec .n{color:var(--dot);font-size:14px;font-weight:700;flex:1}
+.fsec .fall{color:var(--sub);font-size:13px;height:32px;padding:0 4px}
+.frow{position:relative;gap:12px;align-items:flex-start;padding-top:12px;padding-bottom:10px}
+.frow::after{content:'';position:absolute;left:142px;right:18px;bottom:0;height:1px;background:var(--line)}
+.frow .pthumb{width:112px;height:63px;margin-top:2px}
+.frow .body{border-bottom:0;min-height:0;gap:4px}
+.frow .name{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px;line-height:1.32}
+.frow .fm{display:flex;align-items:center;gap:8px;min-height:32px}
+.frow .fm .vs{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vdel{position:relative;flex:none;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line);color:var(--sub);font-size:13px;font-weight:600;display:flex;align-items:center}
+.vdel::before{content:'';position:absolute;inset:-8px -6px}   /* 누르는 영역을 넓게 */
+.frow.seen .vdel{color:var(--dot);border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
 .dlg .dtop{display:flex;align-items:center;justify-content:space-between;padding:0 4px 6px}
 .dlg .dtop .x{color:var(--sub);font-size:15px;padding:6px 0 6px 12px}
 .dlg .grab{width:40px;height:4px;border-radius:2px;background:var(--line);align-self:center;margin:-6px 0 6px}
@@ -193,6 +213,7 @@ button.sec{width:100%;text-align:left}
   .feed>*{max-width:1680px}
   .feed .bar h2{font-size:34px!important;font-weight:800;letter-spacing:-1px}
   .feed .secR{margin-left:0;margin-right:0}
+  .feed .newcta{width:min(100%,420px);margin-left:0;margin-right:0}
   .feed .sec{padding-left:0;padding-right:0}
   .feed .herobox,.feed .gcards,.feed .pcards{padding-left:0;padding-right:0}
   .feed .notice{margin-left:0;margin-right:0;width:100%!important}
@@ -266,7 +287,7 @@ button.sec{width:100%;text-align:left}
 <div class="toast" id="toast"></div>
 <script>
 {
-const VER = '2026-12-01b';
+const VER = '2026-12-05a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -354,7 +375,12 @@ const subIds = () => new Set(subs.map(s => s.id));
 const subOf = id => subs.find(s => s.id === id) || (extra[id] && { ...extra[id], off: true });
 // 채널마다 최근 영상 10개(쇼츠·라이브 포함)를 들고 있고, 영상 하나하나에 봤음 표시를 함
 const vidsOf = id => { const l = latest[id]; return l?.items || (l?.vid ? [{ vid: l.vid, title: l.title, thumb: l.thumb, t: l.t }] : []); };
-const isNewV = (ch, v) => v.t > (data.seen[ch] ?? data.since) && !data.watched[v.vid];
+// 영상별 표시(data.watched): 양수 = 새 영상 목록에서 지운 시각(직접 지웠거나 눌러서 봄), 음수 = 되살린 시각(채널 기준선보다 우선)
+const DAY = 86400000, wOf = vid => data.watched[vid] || 0;
+const isNewV = (ch, v) => { const w = wOf(v.vid); return w < 0 || (!w && v.t > (data.seen[ch] ?? data.since) && v.t > Date.now() - 90 * DAY); };
+const dismiss = l => { const n = Date.now(); l.forEach(v => data.watched[v.vid] = n); };
+const revive = l => { const n = -Date.now(); l.forEach(v => data.watched[v.vid] = n); };
+const seenCh = id => { const n = Date.now(); data.seen[id] = n; vidsOf(id).forEach(v => { if (wOf(v.vid) < 0) data.watched[v.vid] = n; }); };   // 채널을 통째로 본 것으로: 되살려 둔 영상도 함께
 const newVids = id => vidsOf(id).filter(v => isNewV(id, v));
 const isNew = id => newVids(id).length > 0;
 const feedOf = list => list.flatMap(s => vidsOf(s.id).map(v => ({ ...v, ch: s.id, chTitle: s.title }))).sort((a, b) => b.t - a.t);
@@ -458,12 +484,13 @@ async function api(url, opt = {}, retry = true) {
 /* ---------- 드라이브 ---------- */
 // base: 마지막으로 맞춘 드라이브 파일의 시각 · dirty: 아직 안 올라간 변경 (1 = 본 표시만, 2 = 그룹·정렬 등)
 let base = load('base', 0), dirty = load('dirty', 0), syncedAt = 0, fullAt = 0;
-const norm = d => { d.groups ||= []; d.seen ||= {}; d.watched ||= {}; for (const k in d.watched) if (Date.now() - d.watched[k] > 90 * 86400000) delete d.watched[k]; d.since ||= Date.now(); d.sort ||= {}; d.sort.groups ||= 'manual'; d.sort.channels ||= 'recent'; d.pl ||= { groups: [] }; d.pl.groups ||= []; return d; };
+const norm = d => { d.groups ||= []; d.seen ||= {}; d.watched ||= {}; for (const k in d.watched) if (Date.now() - Math.abs(d.watched[k]) > 90 * 86400000) delete d.watched[k]; d.since ||= Date.now(); d.sort ||= {}; d.sort.groups ||= 'manual'; d.sort.channels ||= 'recent'; d.pl ||= { groups: [] }; d.pl.groups ||= []; return d; };
 // 다른 기기에서 바뀐 내용과 합침: 본 표시는 채널별로 더 최근 것, 그룹은 이 기기에서 고친 게 없으면 드라이브 것
 function merge(remote) {
   const seen = { ...remote.seen };
   for (const k in data.seen) if ((data.seen[k] || 0) > (seen[k] || 0)) seen[k] = data.seen[k];
-  const watched = { ...remote.watched, ...data.watched };
+  const watched = { ...remote.watched };   // 영상별 표시는 더 나중에 한 쪽(지움·되살림)이 이김
+  for (const k in data.watched) if (Math.abs(data.watched[k]) >= Math.abs(watched[k] || 0)) watched[k] = data.watched[k];
   if (dirty < 2) data = { ...remote, seen, watched }; else { data.seen = seen; data.watched = watched; }
   norm(data);
 }
@@ -735,7 +762,7 @@ const openUrl = u => {
   window.open(u, '_blank');
 };
 function openChannel(id) {
-  data.seen[id] = Date.now(); save(1); render();
+  seenCh(id); save(1); render();
   openUrl(`https://www.youtube.com/channel/${id}/videos`);
 }
 function openVideo(id, vid) {
@@ -761,12 +788,31 @@ async function toggleSub(id, track) {
 }
 function vidMenu(ch, vid) {
   const v = vidsOf(ch).find(x => x.vid === vid); if (!v) return;
-  const w = !!data.watched[vid] || !isNewV(ch, v);
-  choose(v.title, [['add', '재생목록에 추가'], ['w', w ? '안 본 것으로 표시' : '봤음으로 표시'], ['ch', '채널로 가기']], '', k => {
+  const w = !isNewV(ch, v);
+  choose(v.title, [['add', '재생목록에 추가'], ['w', w ? '새 영상으로 되살리기' : '새 영상 목록에서 지우기'], ['ch', '채널로 가기']], '', k => {
     if (k === 'add') addDlg('https://youtu.be/' + vid);
-    if (k === 'w') { if (w) { delete data.watched[vid]; if ((data.seen[ch] || 0) >= v.t) data.seen[ch] = v.t - 1; } else data.watched[vid] = Date.now(); save(1); render(); }
+    if (k === 'w') { (w ? revive : dismiss)([v]); save(1); render(); }
     if (k === 'ch') openChannel(ch);
   });
+}
+const feedNew = () => freshList();
+const feedGone = () => feedOf(known()).filter(v => v.t > data.since && v.t > Date.now() - 30 * DAY && !isNewV(v.ch, v));   // 한때 새 영상이었다가 빠진 것(봤거나 지움), 최근 30일
+const feedCur = () => view.ft === 'gone' ? feedGone() : feedNew();
+function feedSecs(list) {   // 올린 날짜별 구간
+  const n = Date.now(), cuts = [['최근 24시간', n - DAY], ['최근 7일', n - 7 * DAY], ['그 전', -Infinity]];
+  const out = cuts.map(([name]) => ({ name, list: [] }));
+  list.forEach(v => out[cuts.findIndex(c => v.t >= c[1])].list.push(v));
+  return out.filter(x => x.list.length);
+}
+function delVids(l) {
+  if (!l.length) return;
+  dismiss(l); save(1); render();
+  toast(l.length > 1 ? `새 영상 ${l.length}개를 목록에서 지웠습니다` : '새 영상 목록에서 지웠습니다', '되돌리기', () => { revive(l); save(1); render(); });
+}
+function revVids(l) {
+  if (!l.length) return;
+  revive(l); save(1); render();
+  toast(l.length > 1 ? `${l.length}개를 새 영상으로 되살렸습니다` : '새 영상으로 되살렸습니다', '되돌리기', () => { dismiss(l); save(1); render(); });
 }
 function chMenu(id) {
   const s = subOf(id); if (!s) return;
@@ -1030,13 +1076,13 @@ const groupCard = g => {
   return `<button class="gcard ${n ? 'hot' : ''}" data-g="${g.id}"><span class="gtop"><b>${esc(g.name)}</b>${n ? `<span class="gnew">새 ${n}</span>` : `<span class="gcnt">${l.length}</span>`}</span><span class="faces">${faces.map(s => `<i class="${nv.has(s.id) ? 'on' : ''}" style="background-image:url('${esc(s.thumb)}')"></i>`).join('')}</span></button>`;
 };
 function heroNew(fresh, side) {
-  if (!fresh.length) return '<div class="hint">새로 올라온 영상이 없습니다</div>';
+  if (!fresh.length) return '';
   const [f, ...rest] = fresh, s = subOf(f.ch);
   return `<div class="herobox"><button class="hero" data-v="${f.ch}" data-vid="${f.vid}"><span class="thumb" style="background-image:url('${esc(f.thumb)}')"><span class="tag">새 영상</span></span><span class="ht">${esc(f.title)}</span><span class="hm"><i style="background-image:url('${esc(s?.thumb || '')}')"></i>${esc(f.chTitle)} · ${ago(f.t)}</span></button>
     <div class="side">${rest.slice(0, side).map(vRow).join('')}</div></div>`;
 }
 const homeBody = (fresh, gs, side) => `${notices()}
-    <div class="secR"><h2>새 영상</h2><span class="cnt">${fresh.length || ''}</span><button class="more-link" data-act="feedall">전체 ›</button></div>
+    <button class="newcta ${fresh.length ? '' : 'none'}" data-act="feedall"><span>${fresh.length ? `새 영상 <b>${fresh.length}</b>개 모두 보기` : '새 영상 없음 · 지난 영상 보기'}</span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
     ${heroNew(fresh, side)}
     ${secHead('그룹', 'subs', 0, ['gsort', label(groupSorts, data.sort.groups)])}<div class="gcards">${gs.map(groupCard).join('')}</div>
     ${pls.length ? secHead('재생목록', 'pl', 0, ['psort', label(plSorts, plSortKey())]) + `<div class="pcards">${sortPls(pls).slice(0, 10).map(plCard).join('')}</div>` : ''}
@@ -1046,8 +1092,7 @@ const plCard = p => `<button class="pcard" data-pl="${p.id}"><span class="thumb"
 const secHead = (t, act, n, sort) => `<div class="sec"><h2>${t}${n ? ` <span class="badge" style="margin-left:6px">${n}</span>` : ''}</h2>${sort ? `<button class="pill sm" data-act="${sort[0]}" style="margin-left:auto;margin-right:12px">${sort[1]}</button>` : ''}${act ? `<button class="more-link" data-act="${act}">전체 ›</button>` : ''}</div>`;
 const notices = () => {
   const un = unsorted();
-  return (token && !load('rt', null) ? `<button class="notice" data-act="login" style="width:calc(100% - 36px)">로그인이 풀리지 않게 하기<b>켜기 ›</b></button>` : '')
-    + (un.length ? `<button class="notice" data-act="organize" style="width:calc(100% - 36px)">그룹 없는 채널 ${un.length}개<b>분류하기 ›</b></button>` : '');
+  return (un.length ? `<button class="notice" data-act="organize" style="width:calc(100% - 36px)">그룹 없는 채널 ${un.length}개<b>분류하기 ›</b></button>` : '');
 };
 function home() {
   const fresh = freshList(), gs = sortGroups(data.groups);
@@ -1055,8 +1100,17 @@ function home() {
   <div class="main">${homeBody(fresh, gs, 3)}</div>`;
 }
 function feedall() {
-  return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><h1>새 영상</h1>${freshList().length ? '<button class="pill" data-act="allseenall">모두 봤음</button>' : ''}</div><div class="meta">최근 7일 · 쇼츠·라이브 포함</div></div>
-  <div class="main">${weekFeed(known(), vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', '<div class="center"><span class="vs">이번 주에 올라온 영상이 없습니다</span></div>')}</div>`;
+  const gone = view.ft === 'gone', nNew = feedNew().length, all = feedCur(), lim = view.fl || 60;
+  let left = lim;
+  const fRow = v => `<button class="item frow ${gone ? 'seen' : 'new'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')"></span><span class="body"><span class="name">${esc(v.title)}</span><span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" ${gone ? 'data-rev' : 'data-del'}="${v.vid}" data-dch="${v.ch}">${gone ? '되살리기' : '지우기'}</span></span></span></button>`;
+  const body = feedSecs(all).map((x, i) => { if (left <= 0) return ''; const show = x.list.slice(0, left); left -= show.length;
+    return `<div class="fsec"><h2>${x.name}</h2><span class="n">${x.list.length}</span><button class="fall" data-fsec="${i}">${x.list.length}개 ${gone ? '되살리기' : '지우기'}</button></div>${show.map(fRow).join('')}`; }).join('');
+  const segOn = 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700';
+  return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><h1>새 영상</h1>${!gone && nNew ? '<button class="pill" data-act="fdelall">모두 지우기</button>' : ''}</div>
+    <div class="meta">${gone ? '봤거나 지운 영상 · 최근 30일' : '지워도 유튜브에는 그대로 남습니다'}</div>
+    <div class="seg" style="padding:0 0 14px"><button class="pill" data-ft="new" style="${gone ? '' : segOn}">새 영상${nNew ? ' ' + nNew : ''}</button><button class="pill" data-ft="gone" style="${gone ? segOn : ''}">지운 영상</button></div></div>
+  <div class="main">${body || `<div class="center"><span class="vs">${gone ? '최근 30일 안에 지운 영상이 없습니다' : '새 영상을 모두 확인했습니다'}</span></div>`}
+    ${all.length > lim ? `<button class="add" data-act="fmore" style="border-style:solid">더 보기 · 남은 ${all.length - lim}개</button>` : ''}</div>`;
 }
 function more() {
   return `<div class="head"><div class="row"><h1 class="wm" style="font-size:36px;color:var(--gold)">관리</h1></div><div class="meta">구독 ${subs.length}개 · 그룹 ${data.groups.length}개 · 재생목록 ${pls.length}개</div></div>
@@ -1233,7 +1287,7 @@ function render() {
   document.body.classList.toggle('has-relog', authNeeded);
   document.body.classList.toggle('has-tb', tb && !isWide());
   document.body.classList.toggle('has-fb', isWide() && view.name !== 'deck');
-  const key = [view.name, view.id, view.wg, view.ps, view.filter, view.gid, load('gtab', 'ch')].join('|');
+  const key = [view.name, view.id, view.wg, view.ps, view.filter, view.gid, view.ft, load('gtab', 'ch')].join('|');
   const pos = SCR.map((q, i) => i && key !== lastKey ? [] : [...$app.querySelectorAll(q)].map(e => [e.scrollTop, e.scrollLeft]));
   $app.innerHTML = html + (isWide() && view.name !== 'deck' ? fbar() : '');
   SCR.forEach((q, i) => [...$app.querySelectorAll(q)].forEach((e, k) => { const p = pos[i][k]; if (p && (p[0] || p[1])) { e.scrollTop = p[0]; e.scrollLeft = p[1]; } }));
@@ -1251,6 +1305,8 @@ $app.addEventListener('input', e => { if (e.target.id === 'q') { view.q = e.targ
 $app.addEventListener('click', e => {
   if (pressed) { pressed = false; return; }
   const op = e.target.closest('[data-open]'); if (op) return openChannel(op.dataset.open);
+  const dl = e.target.closest('[data-del],[data-rev]');   // 새 영상 화면의 지우기·되살리기
+  if (dl) { const v = feedOf(known()).find(x => x.vid === (dl.dataset.del || dl.dataset.rev)); if (v) (dl.dataset.del ? delVids : revVids)([v]); return; }
   const t = e.target.closest('button,[data-ch],[data-ts]'); if (!t) return;
   const d = t.dataset;
   if (d.ch && t.closest('.wide .col')) { view.wc = view.wc === d.ch ? null : d.ch; return render(); }   // PC 그룹 화면: 누르면 오른쪽에 그 채널 영상만
@@ -1258,6 +1314,8 @@ $app.addEventListener('click', e => {
   if (d.mv) return playTrack(d.pid, d.mv);
   if (d.ts) { tsel.has(d.ts) ? tsel.delete(d.ts) : tsel.add(d.ts); return render(); }
   if (d.gt) { keep('gtab', d.gt); return render(); }
+  if (d.ft) { view.ft = d.ft; view.fl = 0; return render(); }
+  if (d.fsec) { const x = feedSecs(feedCur())[+d.fsec]; if (x) (view.ft === 'gone' ? revVids : delVids)(x.list); return; }
   if (d.tu || d.td) { const i = +(d.tu ?? d.td); return moveTrack(view.id, i, d.tu ? i - 1 : i + 1); }
   if (d.tx) { const it = plItems[view.id].items[+d.tx]; return choose(it.title, [['rm', '이 재생목록에서 빼기', 'danger']], '', () => removeTrack(view.id, it.pi)); }
   if (d.pl) return showPl(d.pl);
@@ -1288,6 +1346,8 @@ $app.addEventListener('click', e => {
     case 'theme': themeDlg(); break;
     case 'wmfont': wmDlg(); break;
     case 'wcclear': view.wc = null; render(); break;
+    case 'fmore': view.fl = (view.fl || 60) + 100; render(); break;
+    case 'fdelall': { const l = feedNew(); choose(`새 영상 ${l.length}개를 모두 지울까요?`, [['y', '모두 지우기', 'danger']], '', () => delVids(l)); break; }
     case 'pl': case 'tab-pl': go({ name: 'pl', ps: view.ps }); refreshPls(); break;
     case 'plback': go({ name: 'pl', ps: view.ps }); break;
     case 'pledit': view.edit = !view.edit; tsel.clear(); render(); break;
@@ -1313,8 +1373,8 @@ $app.addEventListener('click', e => {
     case 'selall': { const all = [...$app.querySelectorAll('[data-sel]')].map(b => b.dataset.sel); const every = all.every(x => sel.has(x)); all.forEach(x => every ? sel.delete(x) : sel.add(x)); render(); break; }
     case 'put': data.groups.forEach(g => { if (pick.has(g.id)) sel.forEach(c => { if (!g.ch.includes(c)) g.ch.push(c); }); }); save(); toast(`${sel.size}개를 넣었습니다`); sel.clear(); render(); break;
     case 'pull': { const from = pick.size ? pick : new Set([view.gid]); data.groups.forEach(g => { if (from.has(g.id)) g.ch = g.ch.filter(c => !sel.has(c)); }); save(); toast(`${sel.size}개를 뺐습니다`); sel.clear(); render(); break; }
-    case 'allseenall': known().forEach(s => data.seen[s.id] = Date.now()); save(1); render(); break;
-    case 'allseen': { const g = cur(); if (g) chOf(g).forEach(s => data.seen[s.id] = Date.now()); save(1); render(); break; }
+    case 'allseenall': known().forEach(s => seenCh(s.id)); save(1); render(); break;
+    case 'allseen': { const g = cur(); if (g) chOf(g).forEach(s => seenCh(s.id)); save(1); render(); break; }
     case 'gmenu': { const g = cur(); if (!g) break; choose(`그룹 설정 · ${g.name}`, [['rename', '이름 바꾸기'], ['org', '채널 분류'], ['del', '그룹 삭제', 'danger']], '', v => {
       if (v === 'org') go({ name: 'organize', gid: g.id, filter: 'in', from: view.name });
       if (v === 'rename') ask('그룹 이름', g.name, n => { g.name = n; save(); render(); });
