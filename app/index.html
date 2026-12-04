@@ -297,7 +297,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05b';
+const VER = '2026-12-05c';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1187,7 +1187,7 @@ function organize() {
   const gs = sortGroups(data.groups);
   return `<div class="head"><div class="row"><button class="pill" data-act="${gid ? 'backg' : 'back'}" style="border:0;padding:0">닫기</button><h1 style="font-size:18px;text-align:center">${sel.size}개 선택</h1><button class="pill" data-act="selall" style="border:0;padding:0">전체</button></div>
     <div class="seg" style="padding:6px 0 16px">${segs.map(s => `<button class="pill" data-f="${s[0]}" style="${s[0] === f ? 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700' : ''}">${s[1]}</button>`).join('')}</div></div>
-  <div class="main" style="padding-bottom:0">${list.map(s => `<button class="item ${sel.has(s.id) ? 'on' : ''} ${s.off ? 'off' : ''}" data-sel="${s.id}"><span class="chk">${ic.chk}</span><span class="av" style="background-image:url('${esc(s.thumb)}')"></span><span class="body"><span class="name">${esc(s.title)}</span><span class="vs">${esc(data.groups.filter(g => g.ch.includes(s.id)).map(g => g.name).join(', ') || '그룹 없음')}</span></span></button>`).join('') || '<div class="center"><span class="vs">정리할 채널이 없습니다</span></div>'}
+  <div class="main" style="padding-bottom:0">${list.map(s => `<button class="item ${sel.has(s.id) ? 'on' : ''} ${s.off ? 'off' : ''}" data-sel="${s.id}"><span class="chk">${ic.chk}</span><span class="av" style="background-image:url('${esc(s.thumb)}')"></span><span class="body"><span class="name">${esc(s.title)}</span><span class="vs">${esc(data.groups.filter(g => g.ch.includes(s.id)).map(g => g.name).join(', ') || '그룹 없음')}</span></span></button>`).join('') || '<div class="center"><span class="vs">분류할 채널이 없습니다</span></div>'}
   <div class="sheet"><b style="font-size:17px">그룹 고르기</b>
     <div class="chips">${gs.map(g => `<button class="chip ${pick.has(g.id) ? 'on' : ''}" data-pick="${g.id}">${esc(g.name)}</button>`).join('')}<button class="chip" data-act="newgroup-pick" style="border-style:dashed;color:var(--sub)">새 그룹</button></div>
     <div class="btns"><button class="btn p" data-act="put" ${sel.size && pick.size ? '' : 'disabled'}>그룹에 넣기</button><button class="btn s" data-act="pull" ${sel.size && (pick.size || gid) ? '' : 'disabled'}>그룹에서 빼기</button></div></div></div>`;
@@ -1393,8 +1393,8 @@ $app.addEventListener('click', e => {
     case 'organize-w': go({ name: 'organize', gid: view.wg !== 'un' ? view.wg : null, filter: view.wg === 'un' ? 'un' : null }); break;
     case 'organize-g': go({ name: 'organize', gid: view.id, filter: 'in' }); break;
     case 'selall': { const all = [...$app.querySelectorAll('[data-sel]')].map(b => b.dataset.sel); const every = all.every(x => sel.has(x)); all.forEach(x => every ? sel.delete(x) : sel.add(x)); render(); break; }
-    case 'put': data.groups.forEach(g => { if (pick.has(g.id)) sel.forEach(c => { if (!g.ch.includes(c)) g.ch.push(c); }); }); save(); toast(`${sel.size}개를 넣었습니다`); sel.clear(); render(); break;
-    case 'pull': { const from = pick.size ? pick : new Set([view.gid]); data.groups.forEach(g => { if (from.has(g.id)) g.ch = g.ch.filter(c => !sel.has(c)); }); save(); toast(`${sel.size}개를 뺐습니다`); sel.clear(); render(); break; }
+    case 'put': { const gs = data.groups.filter(g => pick.has(g.id)); gs.forEach(g => sel.forEach(c => { if (!g.ch.includes(c)) g.ch.push(c); })); save(); toast(`${gs.map(g => g.name).join(', ')}에 ${sel.size}개를 넣었습니다`); sel.clear(); pick.clear(); render(); break; }   // 고른 그룹도 풀어서, 다음 채널이 앞의 그룹에 딸려 들어가지 않게
+    case 'pull': { const from = pick.size ? pick : new Set([view.gid]), gs = data.groups.filter(g => from.has(g.id)); gs.forEach(g => { g.ch = g.ch.filter(c => !sel.has(c)); }); save(); toast(`${gs.map(g => g.name).join(', ')}에서 ${sel.size}개를 뺐습니다`); sel.clear(); pick.clear(); render(); break; }
     case 'allseenall': known().forEach(s => seenCh(s.id)); save(1); render(); break;
     case 'allseen': { const g = cur(); if (g) chOf(g).forEach(s => seenCh(s.id)); save(1); render(); break; }
     case 'gmenu': { const g = cur(); if (!g) break; choose(`그룹 설정 · ${g.name}`, [['rename', '이름 바꾸기'], ['org', '채널 분류'], ['del', '그룹 삭제', 'danger']], '', v => {
