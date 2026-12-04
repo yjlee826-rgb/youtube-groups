@@ -174,6 +174,12 @@ button.sec{width:100%;text-align:left}
 .newcta.none{box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-weight:500}
 .newcta.play{margin-top:18px;margin-bottom:2px;gap:8px}
 .newcta.play svg{width:15px;height:15px;fill:currentColor;stroke:none}
+.sql{max-height:46vh;overflow-y:auto;margin:0 -18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sql .frow:last-child::after{display:none}
+.sql .fm{gap:8px}
+.sql .vdel::before{inset:-8px -3px}
+.sql .vdel.up{color:var(--dot);border-color:color-mix(in srgb,var(--dot) 50%,transparent)}
+.sqall{flex:none;margin-top:6px}
 /* 채널 분류: 줄마다 지금 그룹을 보여 주는 칩(누르면 옮기기), 고르면 아래에 뜨는 막대 */
 .orow .body{border-bottom:0}
 .orow{position:relative}
@@ -311,7 +317,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05d';
+const VER = '2026-12-05e';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -370,6 +376,7 @@ let extra = load('extra', {});
 let stats = load('stats', {});
 let pls = load('pls', []);
 let plItems = {}, tsel = new Set();
+let seqAsk = load('seq', null), awayAt = 0, seqBoot = true;   // 차례대로 보기로 튼 영상 중 아직 답을 듣지 못한 것(이 기기에만), 화면을 떠난 시각, 켠 뒤 첫 동기화 전
 let latest = load('latest', {});
 let data = load('data', null);
 let fileId = load('fileId', null);
@@ -772,11 +779,13 @@ async function sync(full = true) {
     render(); takeShare();   // 화면은 다 끝난 뒤 한 번만 바꿈
   } catch (e) { if (e === 'auth') needAuth(); else { toast('불러오기 실패'); render(); } }
   syncing = false; gateOff();
+  if (seqBoot) { seqBoot = false; if (seqAsk && Date.now() - seqAsk.at >= 30000) seqDlg(); }   // 유튜브에 가 있는 사이 앱이 닫혔다가 다시 켜진 경우
 }
 // 앱은 며칠씩 켜진 채로 남으므로, 화면으로 돌아올 때마다 다시 맞춤 (구독 목록은 5분, 그룹은 1분 간격)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') return flush();
+  if (document.visibilityState === 'hidden') { if (!awayAt) awayAt = Date.now(); return flush(); }
   if (!data) return;
+  seqBack();
   if (view.name === 'plv') { stale(view.id); refreshPlv(0); } else if (view.name === 'pl') refreshPls();
   if (view.name === 'home' && !document.querySelector('.dlg') && known().some(isStale)) gateOn();
   if (Date.now() - fullAt > 300000) sync(true);
@@ -806,8 +815,47 @@ const SEQ = 50;
 function playSeq(from) {
   const l = feedSecs(feedNew()).flatMap(x => x.list), i = from ? Math.max(l.findIndex(v => v.vid === from), 0) : 0;
   const ids = l.slice(i, i + SEQ).map(v => v.vid);
-  if (ids.length) openUrl('https://www.youtube.com/watch_videos?video_ids=' + ids.join(','));
+  if (!ids.length) return;
+  seqSet({ ids, at: Date.now() });
+  openUrl('https://www.youtube.com/watch_videos?video_ids=' + ids.join(',') + '&title=' + encodeURIComponent(APP_NAME + ' 새 영상'));
 }
+// 유튜브는 시청 기록을 바깥 앱에 알려 주지 않으므로(2016년부터), 차례대로 틀고 돌아오면 어디까지 봤는지 물어서 지움
+// 30초 넘게 나가 있다 돌아올 때만 물음. 지운 영상 뒤쪽은 기억해 두었다가 다음에 돌아오면 다시 물음. 하루가 지나면 묻지 않음
+const seqSet = v => { seqAsk = v; keep('seq', v); };
+function seqBack() { const a = awayAt; awayAt = 0; if (seqAsk && a && Date.now() - a >= 30000) seqDlg(); }
+function seqDlg() {
+  if (!seqAsk || !data || document.querySelector('.dlg')) return;
+  if (Date.now() - seqAsk.at > DAY) return seqSet(null);
+  const all = feedOf(known()), l = seqAsk.ids.map(id => all.find(v => v.vid === id)).filter(v => v && isNewV(v.ch, v));
+  if (!l.length) return seqSet(null);
+  const prev = seqAsk, gone = [], d = document.createElement('div'); d.className = 'dlg';
+  let rows = [...l], far = -1;   // 창에 남은 줄, 지운 영상 가운데 가장 아래 것의 원래 순서
+  const allText = () => rows.length > 1 ? rows.length + '개 모두 봤어요' : '봤어요';
+  d.innerHTML = `<div class="box"><span class="grab"></span><div class="dtop"><b style="font-size:17px">어디까지 보셨나요?</b><button class="x">안 봤어요</button></div><span class="fl" style="margin:0 4px 4px">'지우기'는 그 영상만, '여기까지'는 그 위 영상까지 함께 지웁니다</span><div class="sql">${l.map(v => `<div class="item frow" data-sv="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')"></span><span class="body"><span class="name">${esc(v.title)}</span><span class="fm"><span class="vs">${esc(v.chTitle)}</span><button class="vdel">지우기</button><button class="vdel up">여기까지</button></span></span></div>`).join('')}</div><button class="btn p sqall">${allText()}</button></div>`;
+  document.body.append(d);
+  const take = part => {   // 창과 새 영상 목록에서 함께 지우고 바로 저장 (창은 닫지 않음: 건너뛴 영상을 빼고 여러 개를 이어서 고를 수 있게)
+    part.forEach(v => { gone.push(v); far = Math.max(far, l.indexOf(v)); d.querySelector(`[data-sv="${v.vid}"]`)?.remove(); });
+    rows = rows.filter(v => !part.includes(v));
+    dismiss(part); save(1); render();
+    d.querySelector('.x').textContent = '완료'; d.querySelector('.sqall').textContent = allText();
+  };
+  const close = later => {   // later: 아무것도 지우지 않고 바깥을 눌러 닫음 → 다음에 돌아오면 다시 물음
+    d.remove();
+    if (!gone.length) { if (!later) seqSet(null); return; }
+    const rest = l.slice(far + 1);   // 지운 영상 가운데 가장 아래 것의 뒤쪽만 다음에 다시 물음. 그 앞에서 남겨 둔 영상은 건너뛴 것으로 봄
+    seqSet(rest.length ? { ids: rest.map(v => v.vid), at: prev.at } : null);
+    toast(gone.length > 1 ? `새 영상 ${gone.length}개를 목록에서 지웠습니다` : '새 영상 목록에서 지웠습니다', '되돌리기', () => { revive(gone); seqSet(prev); save(1); render(); seqDlg(); });
+  };
+  d.onclick = e => {
+    const r = e.target.closest('[data-sv]'), v = r && rows.find(x => x.vid === r.dataset.sv);
+    if (v && e.target.closest('.vdel')) { take(e.target.closest('.up') ? rows.slice(0, rows.indexOf(v) + 1) : [v]); if (!rows.length) close(); return; }
+    if (e.target.closest('.sqall')) { take([...rows]); return close(); }
+    if (e.target.closest('.x')) return close();
+    if (e.target === d) close(true);
+  };
+}
+addEventListener('blur', () => { if (!awayAt) awayAt = Date.now(); });
+addEventListener('focus', () => { if (data) seqBack(); });
 function openVideo(id, vid) {
   data.watched[vid] = Date.now(); save(1); render();
   openUrl(`https://www.youtube.com/watch?v=${vid}`);
@@ -832,8 +880,9 @@ async function toggleSub(id, track) {
 function vidMenu(ch, vid) {
   const v = vidsOf(ch).find(x => x.vid === vid); if (!v) return;
   const w = !isNewV(ch, v);
-  choose(v.title, [...(view.name === 'feedall' && !w ? [['seq', '여기부터 차례대로 보기']] : []), ['add', '재생목록에 추가'], ['w', w ? '새 영상으로 되살리기' : '새 영상 목록에서 지우기'], ['ch', '채널로 가기']], '', k => {
+  choose(v.title, [...(view.name === 'feedall' && !w ? [['seq', '여기부터 차례대로 보기'], ['upto', '맨 위부터 여기까지 지우기']] : []), ['add', '재생목록에 추가'], ['w', w ? '새 영상으로 되살리기' : '새 영상 목록에서 지우기'], ['ch', '채널로 가기']], '', k => {
     if (k === 'seq') playSeq(vid);
+    if (k === 'upto') { const l = feedSecs(feedNew()).flatMap(x => x.list); delVids(l.slice(0, l.findIndex(x => x.vid === vid) + 1)); }
     if (k === 'add') addDlg('https://youtu.be/' + vid);
     if (k === 'w') { (w ? revive : dismiss)([v]); save(1); render(); }
     if (k === 'ch') openChannel(ch);
