@@ -121,6 +121,8 @@ button.sec{width:100%;text-align:left}
 .sec .pill.sm{height:30px;padding:0 12px;font-size:13px;border-color:var(--line);color:var(--sub)}
 .thumb .nd{position:absolute;top:8px;right:8px;width:11px;height:11px;border-radius:6px;background:var(--gold);box-shadow:0 0 0 2px rgba(0,0,0,.35)}
 .pthumb{position:relative}
+.thumb .dl,.pthumb .dl{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.8);color:#fff;font-size:11.5px;font-weight:600;line-height:1.4;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.pthumb .dl{right:3px;bottom:3px;padding:0 4px;font-size:10.5px}
 .pthumb .nd{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:5px;background:var(--gold);box-shadow:0 0 0 2px rgba(0,0,0,.35)}
 .seen .pthumb,.seen .thumb{opacity:.55}
 .pin{display:inline-block;width:14px;height:14px;margin-right:4px;vertical-align:-1px;fill:var(--gold)}
@@ -323,7 +325,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-06b';
+const VER = '2026-12-06c';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -678,7 +680,7 @@ async function loadItems(pid, force) {
   for (let i = 0; i < out.length; i += 50) {
     try {
       const d = await api('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&maxResults=50&id=' + out.slice(i, i + 50).map(x => x.vid).join(','));
-      (d.items || []).forEach(v => { const m = v.contentDetails.duration.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; out.filter(x => x.vid === v.id).forEach(x => x.dur = (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0)); });
+      (d.items || []).forEach(v => { const sec = isoSec(v.contentDetails.duration); out.filter(x => x.vid === v.id).forEach(x => x.dur = sec); });
     } catch (e) { if (e === 'auth') throw e; }
   }
   // 방금(1분 안) 추가했는데 서버 목록에 아직 없는 곡은 그대로 남겨 둠
@@ -713,6 +715,7 @@ async function loadStats() {
   }
 }
 let quotaHit = 0;
+const isoSec = t => { const m = String(t || '').match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/) || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); };
 async function latestOf(id) {
   // UU = 채널의 모든 업로드 (일반 영상·쇼츠·라이브 다시보기). 예정된 프리미어는 뺌
   // 10개를 받고, 10개가 모두 최근 7일 안이면 다음 쪽을 더 받음 (최대 50개)
@@ -728,6 +731,12 @@ async function latestOf(id) {
     const sh = await api(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=UUSH${id.slice(2)}`).catch(e => { if (e === 'auth') throw e; return null; });
     const ss = new Set((sh?.items || []).map(i => i.contentDetails.videoId));
     items.forEach(v => { if (ss.has(v.vid)) v.s = 1; });
+    // 영상 길이: 예전에 받아 둔 것은 다시 쓰고, 새로 올라온 영상만 videos로 받음 (50개당 1회)
+    const old = new Map((latest[id]?.items || []).map(v => [v.vid, v.d]));
+    items.forEach(v => { if (old.get(v.vid)) v.d = old.get(v.vid); });
+    const need = items.filter(v => !v.d).map(v => v.vid);
+    if (need.length) { const dv = await api('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&maxResults=50&id=' + need.slice(0, 50).join(',')).catch(e => { if (e === 'auth') throw e; return null; });
+      (dv?.items || []).forEach(x => { const d = isoSec(x.contentDetails?.duration); items.filter(v => v.vid === x.id).forEach(v => v.d = d); }); }
     items.sort((a, b) => b.t - a.t);
     const f = items[0];
     return f ? { t: f.t, title: f.title, vid: f.vid, thumb: f.thumb, items, at: Date.now() } : { t: 0, items: [], at: Date.now() };
@@ -920,7 +929,7 @@ function seqDlg() {
   const prev = seqAsk, gone = [], d = document.createElement('div'); d.className = 'dlg';
   let rows = [...l], far = -1;   // 창에 남은 줄, 지운 영상 가운데 가장 아래 것의 원래 순서
   const allText = () => rows.length > 1 ? rows.length + '개 모두 봤어요' : '봤어요';
-  d.innerHTML = `<div class="box"><span class="grab"></span><div class="dtop"><b style="font-size:17px">어디까지 보셨나요?</b><button class="x">안 봤어요</button></div><span class="fl" style="margin:0 4px 4px">'지우기'는 그 영상만, '여기까지'는 그 위 영상까지 함께 지웁니다</span><div class="sql">${l.map(v => `<div class="item frow" data-sv="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')"></span><span class="body"><span class="name">${esc(v.title)}</span><span class="fm"><span class="vs">${esc(v.chTitle)}</span><button class="vdel">지우기</button><button class="vdel up">여기까지</button></span></span></div>`).join('')}</div><button class="btn p sqall">${allText()}</button></div>`;
+  d.innerHTML = `<div class="box"><span class="grab"></span><div class="dtop"><b style="font-size:17px">어디까지 보셨나요?</b><button class="x">안 봤어요</button></div><span class="fl" style="margin:0 4px 4px">'지우기'는 그 영상만, '여기까지'는 그 위 영상까지 함께 지웁니다</span><div class="sql">${l.map(v => `<div class="item frow" data-sv="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')">${dl(v.d)}</span><span class="body"><span class="name">${esc(v.title)}</span><span class="fm"><span class="vs">${esc(v.chTitle)}</span><button class="vdel">지우기</button><button class="vdel up">여기까지</button></span></span></div>`).join('')}</div><button class="btn p sqall">${allText()}</button></div>`;
   document.body.append(d);
   const take = part => {   // 창과 새 영상 목록에서 함께 지우고 바로 저장 (창은 닫지 않음: 건너뛴 영상을 빼고 여러 개를 이어서 고를 수 있게)
     part.forEach(v => { gone.push(v); far = Math.max(far, l.indexOf(v)); d.querySelector(`[data-sv="${v.vid}"]`)?.remove(); });
@@ -1201,7 +1210,9 @@ const chRow = (s, attr = '', showG = false, pick = false) => {
     <span class="body"><span class="name">${curGroup()?.pin?.includes(s.id) && ['group', 'subs'].includes(view.name) ? pinIc : ''}${esc(s.title)}${gn ? `<span class="gtags">${gn.length ? gn.map(n => `<i>${esc(n)}</i>`).join('') : '<i class="none">그룹 없음</i>'}</span>` : ''}</span><span class="vs">${s.off ? '구독 안 함 · ' : ''}${l.title ? esc(l.title) + ' · ' + ago(l.t) : (l.at ? '영상 없음' : '')}</span></span>
     ${n ? `<span class="badge" aria-label="새 영상">${newVids(s.id).length}</span>` : ''}${pick ? `<span class="chopen" data-open="${s.id}">채널 열기</span>` : ''}</button>`;
 };
-const nd = v => isNewV(v.ch, v) ? '<span class="nd"></span>' : '';
+const nd = v => (isNewV(v.ch, v) ? '<span class="nd"></span>' : '') + dl(v.d);
+const dl = t => t ? `<span class="dl">${clk(t)}</span>` : '';   // 썸네일 오른쪽 아래 영상 길이
+const clk = t => { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s2 = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s2}` : `${m}:${s2}`; };
 const vCard = v => `<button class="vcard ${isNewV(v.ch, v) ? '' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}" style="text-align:left">
     <span class="thumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span>
     <span class="vt">${esc(v.title)}</span>${isNewV(v.ch, v) ? `<span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" data-del="${v.vid}">지우기</span></span>` : `<span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span>`}</button>`;
@@ -1223,8 +1234,8 @@ const plRow = p => `<button class="item" data-pl="${p.id}"><span class="pthumb" 
 const fmtDur = t => { const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s2 = t % 60; return h ? `${h}시간 ${m}분` : m ? `${m}분${s2 && t < 600 ? ' ' + s2 + '초' : ''}` : `${s2}초`; };
 const plMeta = p => { const c = plItems[p.id]; const tot = c?.items.reduce((a, x) => a + (x.dur || 0), 0); return `${p.count}개${tot ? ' · ' + fmtDur(tot) : ''}`; };
 const trackRow = (pid, it, i, n) => view.edit
-  ? `<div class="item ${tsel.has(it.pi) ? 'on' : ''}" data-ts="${it.pi}" style="cursor:pointer"><span class="ichk">${ic.chk}</span><span class="pthumb" style="background-image:url('${esc(it.thumb)}')"></span><span class="body"><span class="name">${esc(it.title)}</span><span class="vs">${esc(it.ch)}${it.dur ? ' · ' + fmtDur(it.dur) : ''}</span></span><span class="mv"><button data-tu="${i}" aria-label="위로" ${i ? '' : 'disabled style="opacity:.25"'}>${ic.up}</button><button data-td="${i}" aria-label="아래로" ${i < n - 1 ? '' : 'disabled style="opacity:.25"'}>${ic.down}</button><button data-tx="${i}" aria-label="빼기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>`
-  : `<button class="item" data-mv="${it.vid}" data-pi="${it.pi}" data-pid="${pid}"><span class="pthumb" style="background-image:url('${esc(it.thumb)}')"></span><span class="body"><span class="name">${esc(it.title)}</span><span class="vs">${esc(it.ch)}${it.dur ? ' · ' + fmtDur(it.dur) : ''}</span></span></button>`;
+  ? `<div class="item ${tsel.has(it.pi) ? 'on' : ''}" data-ts="${it.pi}" style="cursor:pointer"><span class="ichk">${ic.chk}</span><span class="pthumb" style="background-image:url('${esc(it.thumb)}')">${dl(it.dur)}</span><span class="body"><span class="name">${esc(it.title)}</span><span class="vs">${esc(it.ch)}</span></span><span class="mv"><button data-tu="${i}" aria-label="위로" ${i ? '' : 'disabled style="opacity:.25"'}>${ic.up}</button><button data-td="${i}" aria-label="아래로" ${i < n - 1 ? '' : 'disabled style="opacity:.25"'}>${ic.down}</button><button data-tx="${i}" aria-label="빼기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></div>`
+  : `<button class="item" data-mv="${it.vid}" data-pi="${it.pi}" data-pid="${pid}"><span class="pthumb" style="background-image:url('${esc(it.thumb)}')">${dl(it.dur)}</span><span class="body"><span class="name">${esc(it.title)}</span><span class="vs">${esc(it.ch)}</span></span></button>`;
 const bulkBar = () => view.edit && tsel.size ? `<div class="sheet"><b style="font-size:16px">${tsel.size}곡 선택</b><div class="btns" style="margin-top:12px"><button class="btn s" data-act="bmove">옮기기</button><button class="btn s" data-act="bcopy">복사</button><button class="btn s danger" data-act="brm">빼기</button></div></div>` : '';
 async function bulk(kind, target) {
   const pid = view.id, items = plItems[pid].items.filter(x => tsel.has(x.pi)); let done = 0;
@@ -1285,7 +1296,7 @@ const groupCard = g => {
 function heroNew(fresh, side) {
   if (!fresh.length) return '';
   const [f, ...rest] = fresh, s = subOf(f.ch);
-  return `<div class="herobox"><button class="hero" data-v="${f.ch}" data-vid="${f.vid}"><span class="thumb" style="background-image:url('${esc(f.thumb)}')"><span class="tag">새 영상</span></span><span class="ht">${esc(f.title)}</span><span class="hm"><i style="background-image:url('${esc(s?.thumb || '')}')"></i>${esc(f.chTitle)} · ${ago(f.t)}</span></button>
+  return `<div class="herobox"><button class="hero" data-v="${f.ch}" data-vid="${f.vid}"><span class="thumb" style="background-image:url('${esc(f.thumb)}')"><span class="tag">새 영상</span>${dl(f.d)}</span><span class="ht">${esc(f.title)}</span><span class="hm"><i style="background-image:url('${esc(s?.thumb || '')}')"></i>${esc(f.chTitle)} · ${ago(f.t)}</span></button>
     <div class="side">${rest.slice(0, side).map(v => vRow(v, 1)).join('')}</div></div>`;
 }
 const homeBody = (fresh, gs, side) => `${notices()}
@@ -1309,7 +1320,7 @@ function home() {
 function feedall() {
   const gone = view.ft === 'gone', fresh = feedNew(), nV = ofKind(fresh, 'v').length, nS = fresh.length - nV, all = feedCur(), lim = view.fl || 60, nNew = gone ? 0 : all.length, nG = gone ? all.length : feedGone().length;
   let left = lim;
-  const fRow = v => `<button class="item frow ${gone ? 'seen' : 'new'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')"></span><span class="body"><span class="name">${esc(v.title)}</span><span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" ${gone ? 'data-rev' : 'data-del'}="${v.vid}" data-dch="${v.ch}">${gone ? '되살리기' : '지우기'}</span></span></span></button>`;
+  const fRow = v => `<button class="item frow ${gone ? 'seen' : 'new'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')">${dl(v.d)}</span><span class="body"><span class="name">${esc(v.title)}</span><span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" ${gone ? 'data-rev' : 'data-del'}="${v.vid}" data-dch="${v.ch}">${gone ? '되살리기' : '지우기'}</span></span></span></button>`;
   const body = feedSecs(all).map((x, i) => { if (left <= 0) return ''; const show = x.list.slice(0, left); left -= show.length;
     return `<div class="fsec"><h2>${x.name}</h2><span class="n">${x.list.length}</span><button class="fall" data-fsec="${i}">${x.list.length}개 ${gone ? '되살리기' : '지우기'}</button></div>${show.map(fRow).join('')}`; }).join('');
   const segOn = 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700';
