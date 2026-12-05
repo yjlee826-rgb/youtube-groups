@@ -319,7 +319,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05h';
+const VER = '2026-12-05i';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -414,6 +414,19 @@ const isNewV = (ch, v) => { const w = wOf(v.vid); return w < 0 || (!w && v.t > (
 const dismiss = l => { const n = Date.now(); l.forEach(v => data.watched[v.vid] = n); };
 const revive = l => { const n = -Date.now(); l.forEach(v => data.watched[v.vid] = n); };
 const seenCh = id => { const n = Date.now(); data.seen[id] = n; vidsOf(id).forEach(v => { if (wOf(v.vid) < 0) data.watched[v.vid] = n; }); };   // 채널을 통째로 본 것으로: 되살려 둔 영상도 함께
+// 지운 기록 줄이기: 채널마다 가장 오래된 새 영상부터 이어서 지워진(또는 90일 지난) 영상까지 채널 기준 시각을 당기고, 그 기록은 뺌
+// 보이는 결과는 똑같고 파일만 작아짐. 기준 시각까지 빈틈없이 받아 둔 채널만 함 (덜 받은 영상을 본 것으로 만들지 않게)
+function compact(d) {
+  const old = Date.now() - 90 * DAY;
+  for (const id in latest) {
+    const items = latest[id]?.items; if (!items?.length) continue;
+    const b0 = d.seen[id] ?? d.since; let b = b0;
+    if (!(items.length < 10 || items.some(v => v.t <= b0))) continue;
+    for (const v of items.filter(v => v.t > b0).sort((x, y) => x.t - y.t)) { const w = d.watched[v.vid] || 0; if (w > 0 || (!w && v.t <= old)) b = v.t; else break; }
+    if (b !== b0) d.seen[id] = b;
+    items.forEach(v => { if (v.t <= b && d.watched[v.vid] > 0) delete d.watched[v.vid]; });
+  }
+}
 const newVids = id => vidsOf(id).filter(v => isNewV(id, v));
 const isNew = id => newVids(id).length > 0;
 const feedOf = list => list.flatMap(s => vidsOf(s.id).map(v => ({ ...v, ch: s.id, chTitle: s.title }))).sort((a, b) => b.t - a.t);
@@ -524,7 +537,10 @@ function merge(remote) {
   for (const k in data.seen) if ((data.seen[k] || 0) > (seen[k] || 0)) seen[k] = data.seen[k];
   const watched = { ...remote.watched };   // 영상별 표시는 더 나중에 한 쪽(지움·되살림)이 이김
   for (const k in data.watched) if (Math.abs(data.watched[k]) >= Math.abs(watched[k] || 0)) watched[k] = data.watched[k];
-  if (dirty < 2) data = { ...remote, seen, watched }; else { data.seen = seen; data.watched = watched; }
+  // 그룹·정렬·설정은 더 나중에 고친 쪽이 이김 (gAt). 예전 파일처럼 시각이 없으면 이 기기에 안 올린 변경이 있을 때만 이 기기 것
+  const lg = data.gAt || 0, rg = remote.gAt || 0, mine = lg !== rg ? lg > rg : dirty >= 2;
+  if (!mine) data = { ...remote, seen, watched };
+  else { data.seen = seen; data.watched = watched; if (lg > rg) { dirty = 2; keep('dirty', 2); } }   // 드라이브 것이 더 오래됐으면(다른 기기가 덮어씀) 이 기기 것을 다시 올림
   norm(data);
 }
 async function driveLoad() {
@@ -572,6 +588,7 @@ async function doSave() {
   if (remote && remote.updated === data.updated) { base = data.updated; dirty = 0; keep('base', base); keep('dirty', 0); return; }   // 이미 올라가 있음
   if (remote && (remote.updated || 0) !== base) merge(remote);                                                                      // 그사이 다른 기기가 고쳤으면 합침
   if (remote && dirty >= 2) backup(remote).catch(() => {});                                                                          // 그룹을 바꾸기 전 상태를 남겨 둠
+  compact(data);
   const sent = data.updated = Date.now();
   keep('data', data);
   const body = JSON.stringify(data);
@@ -589,6 +606,7 @@ async function doSave() {
 }
 function save(lvl = 2) {
   data.updated = Date.now(); dirty = Math.max(dirty, lvl);
+  if (lvl >= 2) data.gAt = data.updated;
   keep('data', data); keep('dirty', dirty);
   clearTimeout(saving);
   saving = setTimeout(() => driveSave().catch(e => e === 'auth' ? needAuth() : toast('저장 실패')), 800);
@@ -596,7 +614,7 @@ function save(lvl = 2) {
 // 채널을 누르면 곧바로 유튜브 앱으로 넘어가므로, 화면이 가려지는 순간 남은 변경을 바로 올림
 function flush() {
   if (!dirty || !fileId || !token || Date.now() > tokenExp || Date.now() - syncedAt > 600000) return;
-  clearTimeout(saving);
+  clearTimeout(saving); compact(data); keep('data', data);
   fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, { method: 'PATCH', keepalive: true, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
 }
 addEventListener('pagehide', flush);
@@ -769,7 +787,7 @@ async function sync(full = true) {
     if (remote) { if (!data) data = remote; else if (remote.updated !== data.updated) merge(remote); base = remote.updated || 0; keep('base', base); }
     if (!data) data = { v: 1, updated: 0 };
     norm(data);
-    if (applyImport()) { dirty = 2; toast('그룹을 가져왔습니다'); }
+    if (applyImport()) { dirty = 2; data.gAt = Date.now(); toast('그룹을 가져왔습니다'); }
     keep('data', data); syncedAt = Date.now();
     if (dirty) await driveSave();
     if (view.name === 'loading' || view.name === 'auth') view = { name: 'home' };
