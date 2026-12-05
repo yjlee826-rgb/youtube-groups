@@ -325,7 +325,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-06c';
+const VER = '2026-12-06d';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -418,9 +418,9 @@ const vidsOf = id => { const l = latest[id]; return l?.items || (l?.vid ? [{ vid
 // 영상별 표시(data.watched): 양수 = 새 영상 목록에서 지운 시각(직접 지웠거나 눌러서 봄), 음수 = 되살린 시각(채널 기준선보다 우선)
 const DAY = 86400000, wOf = vid => data.watched[vid] || data.hist?.[vid] || 0;   // 다락에서 지운 표시가 먼저, 없으면 유튜브 시청 기록
 const isNewV = (ch, v) => { const w = wOf(v.vid); return w < 0 || (!w && v.t > (data.seen[ch] ?? data.since) && v.t > Date.now() - 90 * DAY); };
-const dismiss = l => { const n = Date.now(); l.forEach(v => data.watched[v.vid] = n); };
+const dismiss = l => { const n = Date.now(); l.forEach(v => { data.watched[v.vid] = n; data.del[v.vid] = n; }); };
 const revive = l => { const n = -Date.now(); l.forEach(v => data.watched[v.vid] = n); };
-const seenCh = id => { const n = Date.now(); data.seen[id] = n; vidsOf(id).forEach(v => { if (wOf(v.vid) < 0) data.watched[v.vid] = n; }); };   // 채널을 통째로 본 것으로: 되살려 둔 영상도 함께
+const seenCh = id => { const n = Date.now(); vidsOf(id).forEach(v => { if (isNewV(id, v)) data.del[v.vid] = n; }); data.seen[id] = n; vidsOf(id).forEach(v => { if (wOf(v.vid) < 0) data.watched[v.vid] = n; }); };   // 채널을 통째로 본 것으로: 되살려 둔 영상도 함께
 // 지운 기록 줄이기: 채널마다 가장 오래된 새 영상부터 이어서 지워진(또는 90일 지난) 영상까지 채널 기준 시각을 당기고, 그 기록은 뺌
 // 보이는 결과는 똑같고 파일만 작아짐. 기준 시각까지 빈틈없이 받아 둔 채널만 함 (덜 받은 영상을 본 것으로 만들지 않게)
 function compact(d) {
@@ -428,7 +428,7 @@ function compact(d) {
   for (const id in latest) {
     const items = latest[id]?.items; if (!items?.length) continue;
     const b0 = d.seen[id] ?? d.since; let b = b0;
-    items.forEach(v => { if (!d.watched[v.vid] && d.hist[v.vid]) d.watched[v.vid] = d.hist[v.vid]; });   // 유튜브에서 본 영상은 지운 표시로 옮겨 둠 (시청 기록 목록은 개수 제한으로 밀려날 수 있어서)
+    items.forEach(v => { if (!d.watched[v.vid] && d.hist[v.vid]) d.watched[v.vid] = d.del[v.vid] = d.hist[v.vid]; });   // 유튜브에서 본 영상은 지운 표시로 옮겨 둠 (시청 기록 목록은 개수 제한으로 밀려날 수 있어서)
     if (!(items.length < 10 || items.some(v => v.t <= b0))) continue;
     for (const v of items.filter(v => v.t > b0).sort((x, y) => x.t - y.t)) { const w = d.watched[v.vid] || 0; if (w > 0 || (!w && v.t <= old)) b = v.t; else break; }
     if (b !== b0) d.seen[id] = b;
@@ -540,18 +540,20 @@ async function api(url, opt = {}, retry = true) {
 /* ---------- 드라이브 ---------- */
 // base: 마지막으로 맞춘 드라이브 파일의 시각 · dirty: 아직 안 올라간 변경 (1 = 본 표시만, 2 = 그룹·정렬 등)
 let base = load('base', 0), dirty = load('dirty', 0), syncedAt = 0, fullAt = 0;
-const norm = d => { d.groups ||= []; d.seen ||= {}; d.watched ||= {}; d.hist ||= {}; for (const k in d.watched) if (Date.now() - Math.abs(d.watched[k]) > 90 * 86400000) delete d.watched[k]; d.since ||= Date.now(); d.sort ||= {}; d.sort.groups ||= 'manual'; d.sort.channels ||= 'recent'; d.pl ||= { groups: [] }; d.pl.groups ||= []; return d; };
+const norm = d => { d.groups ||= []; d.seen ||= {}; d.watched ||= {}; d.hist ||= {}; d.del ||= {}; for (const k in d.del) if (Date.now() - d.del[k] > 30 * 86400000) delete d.del[k]; for (const k in d.watched) if (Date.now() - Math.abs(d.watched[k]) > 90 * 86400000) delete d.watched[k]; d.since ||= Date.now(); d.sort ||= {}; d.sort.groups ||= 'manual'; d.sort.channels ||= 'recent'; d.pl ||= { groups: [] }; d.pl.groups ||= []; return d; };
 // 다른 기기에서 바뀐 내용과 합침: 본 표시는 채널별로 더 최근 것, 그룹은 이 기기에서 고친 게 없으면 드라이브 것
 function merge(remote) {
   const seen = { ...remote.seen };
   for (const k in data.seen) if ((data.seen[k] || 0) > (seen[k] || 0)) seen[k] = data.seen[k];
   const hist = { ...remote.hist, ...data.hist };   // 유튜브 시청 기록은 양쪽을 합침
+  const del = { ...remote.del };   // 지운 시각은 더 나중 것
+  for (const k in data.del) if (data.del[k] > (del[k] || 0)) del[k] = data.del[k];
   const watched = { ...remote.watched };   // 영상별 표시는 더 나중에 한 쪽(지움·되살림)이 이김
   for (const k in data.watched) if (Math.abs(data.watched[k]) >= Math.abs(watched[k] || 0)) watched[k] = data.watched[k];
   // 그룹·정렬·설정은 더 나중에 고친 쪽이 이김 (gAt). 예전 파일처럼 시각이 없으면 이 기기에 안 올린 변경이 있을 때만 이 기기 것
   const lg = data.gAt || 0, rg = remote.gAt || 0, mine = lg !== rg ? lg > rg : dirty >= 2;
-  if (!mine) data = { ...remote, seen, watched, hist };
-  else { data.seen = seen; data.watched = watched; data.hist = hist; if (lg > rg) { dirty = 2; keep('dirty', 2); } }   // 드라이브 것이 더 오래됐으면(다른 기기가 덮어씀) 이 기기 것을 다시 올림
+  if (!mine) data = { ...remote, seen, watched, hist, del };
+  else { data.seen = seen; data.watched = watched; data.hist = hist; data.del = del; if (lg > rg) { dirty = 2; keep('dirty', 2); } }   // 드라이브 것이 더 오래됐으면(다른 기기가 덮어씀) 이 기기 것을 다시 올림
   norm(data);
 }
 async function driveLoad() {
@@ -1005,16 +1007,18 @@ function vidMenu(ch, vid) {
   });
 }
 const feedNew = () => freshList();
-const feedGone = () => feedOf(known()).filter(v => v.t > data.since && v.t > Date.now() - 30 * DAY && !isNewV(v.ch, v));   // 한때 새 영상이었다가 빠진 것(봤거나 지움), 최근 30일
+const delAt = v => data.del[v.vid] || (data.watched[v.vid] > 0 ? data.watched[v.vid] : 0) || data.hist?.[v.vid] || 0;   // 지운 시각 (모르면 0)
+const feedGone = () => feedOf(known()).filter(v => v.t > data.since && v.t > Date.now() - 30 * DAY && !isNewV(v.ch, v)).sort((a, b) => delAt(b) - delAt(a) || b.t - a.t);   // 최근에 지운 것부터   // 한때 새 영상이었다가 빠진 것(봤거나 지움), 최근 30일
 const isShort = v => !!v.s;
 const ofKind = (l, k) => l.filter(v => k === 's' ? isShort(v) : !isShort(v));
 const feedKind = () => view.ft === 'short' ? 's' : 'v';
 const feedCur = () => view.ft === 'gone' ? feedGone() : ofKind(feedNew(), feedKind());
 const wKind = () => load('wkind', 'v');   // PC·태블릿 그룹 화면에서 고른 종류
-function feedSecs(list) {   // 올린 날짜별 구간
-  const n = Date.now(), cuts = [['최근 24시간', n - DAY], ['최근 7일', n - 7 * DAY], ['그 전', -Infinity]];
+function feedSecs(list) {   // 새 영상은 올린 날짜별, 지운 영상은 지운 날짜별 구간
+  const n = Date.now(), gone = view.ft === 'gone', d0 = new Date().setHours(0, 0, 0, 0), at = gone ? delAt : v => v.t;
+  const cuts = gone ? [['오늘 지움', d0], ['어제', d0 - DAY], ['최근 7일', n - 7 * DAY], ['그 전', 1], ['전에 지운 영상', -Infinity]] : [['최근 24시간', n - DAY], ['최근 7일', n - 7 * DAY], ['그 전', -Infinity]];
   const out = cuts.map(([name]) => ({ name, list: [] }));
-  list.forEach(v => out[cuts.findIndex(c => v.t >= c[1])].list.push(v));
+  list.forEach(v => out[cuts.findIndex(c => at(v) >= c[1])].list.push(v));
   return out.filter(x => x.list.length);
 }
 function delVids(l) {
