@@ -201,8 +201,10 @@ button.sec{width:100%;text-align:left}
 .frow .pthumb{width:112px;height:63px;margin-top:2px}
 .frow .body{border-bottom:0;min-height:0;gap:4px}
 .frow .name{white-space:normal;word-break:keep-all;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:15px;line-height:1.32}
-.frow .fm{display:flex;align-items:center;gap:8px;min-height:32px}
-.frow .fm .vs{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fm{display:flex;align-items:center;gap:8px;min-height:32px}
+.vcard .fm{min-height:28px;margin-top:-2px}
+.vcard .vdel{height:26px;padding:0 10px;font-size:12px}
+.fm .vs{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vdel{position:relative;flex:none;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line);color:var(--sub);font-size:13px;font-weight:600;display:flex;align-items:center}
 .vdel::before{content:'';position:absolute;inset:-8px -6px}   /* 누르는 영역을 넓게 */
 .frow.seen .vdel{color:var(--dot);border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
@@ -317,7 +319,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05e';
+const VER = '2026-12-05f';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1093,8 +1095,8 @@ const chRow = (s, attr = '', showG = false, pick = false) => {
 const nd = v => isNewV(v.ch, v) ? '<span class="nd"></span>' : '';
 const vCard = v => `<button class="vcard ${isNewV(v.ch, v) ? '' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}" style="text-align:left">
     <span class="thumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span>
-    <span class="vt">${esc(v.title)}</span><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span></button>`;
-const vRow = v => `<button class="item ${isNewV(v.ch, v) ? 'new' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span><span class="body"><span class="name">${esc(v.title)}</span><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span></span></button>`;
+    <span class="vt">${esc(v.title)}</span>${isNewV(v.ch, v) ? `<span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" data-del="${v.vid}">지우기</span></span>` : `<span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span>`}</button>`;
+const vRow = v => `<button class="item ${isNewV(v.ch, v) ? 'new' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span><span class="body"><span class="name">${esc(v.title)}</span>${isNewV(v.ch, v) ? `<span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" data-del="${v.vid}">지우기</span></span>` : `<span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span>`}</span></button>`;   // 새 영상에는 '지우기'
 const freshList = () => feedOf(known()).filter(v => isNewV(v.ch, v));
 const pinIc = '<svg class="pin" viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
 
@@ -1431,7 +1433,7 @@ $app.addEventListener('click', e => {
   if (pressed) { pressed = false; return; }
   const op = e.target.closest('[data-open]'); if (op) return openChannel(op.dataset.open);
   const gc = e.target.closest('[data-gset]'); if (gc) return groupDlg([gc.dataset.gset]);   // 채널 분류: 줄의 그룹 칩
-  const dl = e.target.closest('[data-del],[data-rev]');   // 새 영상 화면의 지우기·되살리기
+  const dl = e.target.closest('[data-del],[data-rev]');   // 새 영상 화면, 그룹 화면, 검색 결과의 지우기·되살리기
   if (dl) { const v = feedOf(known()).find(x => x.vid === (dl.dataset.del || dl.dataset.rev)); if (v) (dl.dataset.del ? delVids : revVids)([v]); return; }
   const t = e.target.closest('button,[data-ch],[data-ts]'); if (!t) return;
   const d = t.dataset;
