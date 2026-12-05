@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "다락",
-  "version": "1.1.0",
-  "description": "툴바 아이콘으로 다락을 탭에서 열고, 다락에서 누른 채널과 영상은 열려 있는 유튜브 탭 하나에서 엽니다.",
+  "version": "1.2.0",
+  "description": "툴바 아이콘으로 다락을 열고, 다락에서 누른 유튜브 주소는 열려 있는 유튜브 탭에서 엽니다. 크롬이 켜져 있으면 30분마다 유튜브에서 본 영상을 다락의 새 영상 목록에서 지웁니다.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -12,7 +12,11 @@
   "action": {
     "default_title": "다락 열기"
   },
-  "permissions": [],
+  "permissions": [
+    "alarms",
+    "offscreen",
+    "storage"
+  ],
   "host_permissions": [
     "https://www.youtube.com/*",
     "https://music.youtube.com/*"
