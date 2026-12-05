@@ -319,7 +319,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05f';
+const VER = '2026-12-05g';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -421,7 +421,7 @@ const feedOf = list => list.flatMap(s => vidsOf(s.id).map(v => ({ ...v, ch: s.id
 const WEEK = 7 * 86400000;
 function weekFeed(list, row, divider, empty) {
   const cut = Date.now() - WEEK;
-  return feedOf(list).filter(v => v.t >= cut).map(row).join('') || empty;
+  return feedOf(list).filter(v => v.t >= cut).map(v => row(v)).join('') || empty;
 }
 const curGroup = () => data.groups.find(x => x.id === (view.name === 'group' ? view.id : view.wg));
 const grouped = () => { const s = new Set(); data.groups.forEach(g => g.ch.forEach(c => s.add(c))); return s; };
@@ -1096,7 +1096,7 @@ const nd = v => isNewV(v.ch, v) ? '<span class="nd"></span>' : '';
 const vCard = v => `<button class="vcard ${isNewV(v.ch, v) ? '' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}" style="text-align:left">
     <span class="thumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span>
     <span class="vt">${esc(v.title)}</span>${isNewV(v.ch, v) ? `<span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" data-del="${v.vid}">지우기</span></span>` : `<span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span>`}</button>`;
-const vRow = v => `<button class="item ${isNewV(v.ch, v) ? 'new' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span><span class="body"><span class="name">${esc(v.title)}</span>${isNewV(v.ch, v) ? `<span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" data-del="${v.vid}">지우기</span></span>` : `<span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span>`}</span></button>`;   // 새 영상에는 '지우기'
+const vRow = (v, home) => `<button class="item ${isNewV(v.ch, v) ? 'new' : 'seen'}" data-v="${v.ch}" data-vid="${v.vid}"><span class="pthumb" style="background-image:url('${esc(v.thumb)}')">${nd(v)}</span><span class="body"><span class="name">${esc(v.title)}</span>${isNewV(v.ch, v) && !home ? `<span class="fm"><span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span><span class="vdel" role="button" data-del="${v.vid}">지우기</span></span>` : `<span class="vs">${esc(v.chTitle)} · ${ago(v.t)}</span>`}</span></button>`;   // 새 영상에는 '지우기' (홈은 빼고)
 const freshList = () => feedOf(known()).filter(v => isNewV(v.ch, v));
 const pinIc = '<svg class="pin" viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 4-4z"/></svg>';
 
@@ -1177,7 +1177,7 @@ function heroNew(fresh, side) {
   if (!fresh.length) return '';
   const [f, ...rest] = fresh, s = subOf(f.ch);
   return `<div class="herobox"><button class="hero" data-v="${f.ch}" data-vid="${f.vid}"><span class="thumb" style="background-image:url('${esc(f.thumb)}')"><span class="tag">새 영상</span></span><span class="ht">${esc(f.title)}</span><span class="hm"><i style="background-image:url('${esc(s?.thumb || '')}')"></i>${esc(f.chTitle)} · ${ago(f.t)}</span></button>
-    <div class="side">${rest.slice(0, side).map(vRow).join('')}</div></div>`;
+    <div class="side">${rest.slice(0, side).map(v => vRow(v, 1)).join('')}</div></div>`;
 }
 const homeBody = (fresh, gs, side) => `${notices()}
     <button class="newcta ${fresh.length ? '' : 'none'}" data-act="feedall"><span>${fresh.length ? `새 영상 <b>${fresh.length}</b>개 모두 보기` : '새 영상 없음 · 지난 영상 보기'}</span><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -1323,7 +1323,7 @@ function searchRes(q) {
   const m = t => String(t).toLowerCase().includes(q), sec = (t, a) => a.length ? `<div class="sec"><h2>${t}</h2><span class="vs">${a.length}</span></div>${a.slice(0, 40).join('')}` : '';
   const gs = data.groups.filter(g => m(g.name)).map(g => `<button class="item" data-g="${g.id}"><span class="gav">${esc(g.name.slice(0, 1))}</span><span class="body"><span class="name">${esc(g.name)}</span><span class="vs">채널 ${chOf(g).length}개</span></span></button>`);
   const cs = known().filter(s => m(s.title)).map(s => chRow(s, '', true));
-  const vs = feedOf(known()).filter(v => m(v.title)).map(vRow);
+  const vs = feedOf(known()).filter(v => m(v.title)).map(v => vRow(v));
   const ps = pls.filter(p => m(p.title)).map(plRow);
   const tr = Object.entries(plItems).flatMap(([pid, c]) => c.items.filter(x => m(x.title)).map(it => trackRow(pid, it)));
   return (sec('그룹', gs) + sec('채널', cs) + sec('영상', vs) + sec('재생목록', ps) + sec('곡', tr)) || '<div class="center"><span class="vs">찾는 항목이 없습니다</span></div>';
