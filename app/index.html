@@ -323,7 +323,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-06a';
+const VER = '2026-12-06b';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -805,7 +805,7 @@ async function sync(full = true) {
     if (dirty) await driveSave();
     if (view.name === 'loading' || view.name === 'auth') view = { name: 'home' };
     let plsP = null;
-    if (full) { await loadSubs(); await loadExtra(); fullAt = Date.now(); plsP = loadPls().catch(() => {}); }
+    if (full) { await loadSubs(); await loadExtra(); dropUnsubbed(); fullAt = Date.now(); plsP = loadPls().catch(() => {}); }
     await early; if (authErr) throw 'auth';
     await loadLatest(false);   // 새로 구독한 채널처럼 아직 못 받은 것만
     await plsP;
@@ -950,16 +950,34 @@ function openVideo(id, vid) {
   openUrl(`https://www.youtube.com/watch?v=${vid}`);
 }
 let busy = new Set(), dropped = new Set();
+// 구독을 해지한 채널은 그룹에서도 뺌 (새 영상이 계속 나오지 않게). '다시 구독'을 누르면 원래 그룹, 원래 자리로 돌아감
+const unsubSnap = {};
+function ungroup(ids) {
+  ids.forEach(c => { unsubSnap[c] = data.groups.filter(g => g.ch.includes(c)).map(g => [g.id, g.ch.indexOf(c), (g.pin || []).includes(c)]); });
+  data.groups.forEach(g => { g.ch = g.ch.filter(c => !ids.includes(c)); if (g.pin) g.pin = g.pin.filter(c => !ids.includes(c)); });
+  save();
+}
+function regroup(id) {
+  (unsubSnap[id] || []).forEach(([gid, i, p]) => { const g = data.groups.find(x => x.id === gid); if (g && !g.ch.includes(id)) { g.ch.splice(Math.min(i, g.ch.length), 0, id); if (p) (g.pin ||= []).push(id); } });
+  if (unsubSnap[id]) { delete unsubSnap[id]; save(); }
+}
+// 유튜브에서 직접 해지한 채널: 구독 목록을 새로 받았을 때 그룹에 남아 있으면 뺌. 구독 목록을 잘못 받아 한꺼번에 빠지는 일을 막으려고, 많으면(그룹 채널의 10% 넘게, 4개 이상) 손대지 않음
+function dropUnsubbed() {
+  const ids = subIds(), all = [...grouped()], gone = all.filter(c => !ids.has(c));
+  if (!gone.length || (gone.length > 3 && gone.length > all.length / 10)) return;
+  ungroup(gone);
+  toast(`구독 해지한 채널 ${gone.length}개를 그룹에서 뺐습니다`, '다시 구독', () => gone.forEach(c => toggleSub(c)));
+}
 async function toggleSub(id, track) {
   const s = subOf(id); if (!s || busy.has(id)) return;
   busy.add(id); render();
   try {
     if (s.off) {
       const r = await api('https://www.googleapis.com/youtube/v3/subscriptions?part=snippet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ snippet: { resourceId: { kind: 'youtube#channel', channelId: id } } }) });
-      subs.push({ id, sid: r.id, title: s.title, thumb: s.thumb }); dropped.delete(id);
+      subs.push({ id, sid: r.id, title: s.title, thumb: s.thumb }); dropped.delete(id); regroup(id);
     } else {
       await api('https://www.googleapis.com/youtube/v3/subscriptions?id=' + s.sid, { method: 'DELETE' });
-      subs = subs.filter(x => x.id !== id); extra[id] = { id, title: s.title, thumb: s.thumb }; keep('extra', extra); if (track) dropped.add(id);
+      subs = subs.filter(x => x.id !== id); extra[id] = { id, title: s.title, thumb: s.thumb }; keep('extra', extra); if (track) dropped.add(id); ungroup([id]);
       setTimeout(() => toast(`${s.title} 구독을 해제했습니다`, '되돌리기', () => toggleSub(id, track)), 0);
     }
     keep('subs', subs);
