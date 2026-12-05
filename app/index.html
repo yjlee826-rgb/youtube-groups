@@ -319,7 +319,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-05i';
+const VER = '2026-12-05j';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -832,12 +832,20 @@ function openChannel(id) {
 }
 // 새 영상을 이어서 틀기: 영상 ID를 주소 하나에 이어 붙이면 유튜브가 임시 재생목록으로 받아 차례대로 틀어 줌 (한 번에 50개까지, 한도를 쓰지 않음)
 const SEQ = 50;
+// 차례대로 볼 영상: 새 영상 화면이면 전체, 그룹 화면이면 그 그룹(PC에서 채널 하나를 골랐으면 그 채널)의 새 영상. 화면과 같은 최신순
+const seqHere = () => view.name === 'feedall' || view.name === 'group' || (isWide() && view.name === 'subs');
+function seqSrc() {
+  if (view.name === 'feedall') return { l: feedSecs(feedNew()).flatMap(x => x.list), name: '새 영상' };
+  const wide = view.name !== 'group', id = wide ? view.wg : view.id, g = data.groups.find(x => x.id === id), wc = wide && view.wc && subOf(view.wc);
+  const src = wc ? [wc] : id === 'un' ? unsorted() : g ? chOf(g) : [];
+  return { l: feedOf(src).filter(v => isNewV(v.ch, v)), name: wc ? wc.title : id === 'un' ? '그룹 없음' : g ? g.name : '새 영상' };
+}
 function playSeq(from) {
-  const l = feedSecs(feedNew()).flatMap(x => x.list), i = from ? Math.max(l.findIndex(v => v.vid === from), 0) : 0;
+  const { l, name } = seqSrc(), i = from ? Math.max(l.findIndex(v => v.vid === from), 0) : 0;
   const ids = l.slice(i, i + SEQ).map(v => v.vid);
   if (!ids.length) return;
   seqSet({ ids, at: Date.now() });
-  openUrl('https://www.youtube.com/watch_videos?video_ids=' + ids.join(',') + '&title=' + encodeURIComponent(APP_NAME + ' 새 영상'));
+  openUrl('https://www.youtube.com/watch_videos?video_ids=' + ids.join(',') + '&title=' + encodeURIComponent(APP_NAME + ' ' + name));
 }
 // 유튜브는 시청 기록을 바깥 앱에 알려 주지 않으므로(2016년부터), 차례대로 틀고 돌아오면 어디까지 봤는지 물어서 지움
 // 30초 넘게 나가 있다 돌아올 때만 물음. 지운 영상 뒤쪽은 기억해 두었다가 다음에 돌아오면 다시 물음. 하루가 지나면 묻지 않음
@@ -900,7 +908,7 @@ async function toggleSub(id, track) {
 function vidMenu(ch, vid) {
   const v = vidsOf(ch).find(x => x.vid === vid); if (!v) return;
   const w = !isNewV(ch, v);
-  choose(v.title, [...(view.name === 'feedall' && !w ? [['seq', '여기부터 차례대로 보기'], ['upto', '맨 위부터 여기까지 지우기']] : []), ['add', '재생목록에 추가'], ['w', w ? '새 영상으로 되살리기' : '새 영상 목록에서 지우기'], ['ch', '채널로 가기']], '', k => {
+  choose(v.title, [...(seqHere() && !w ? [['seq', '여기부터 차례대로 보기']] : []), ...(view.name === 'feedall' && !w ? [['upto', '맨 위부터 여기까지 지우기']] : []), ['add', '재생목록에 추가'], ['w', w ? '새 영상으로 되살리기' : '새 영상 목록에서 지우기'], ['ch', '채널로 가기']], '', k => {
     if (k === 'seq') playSeq(vid);
     if (k === 'upto') { const l = feedSecs(feedNew()).flatMap(x => x.list); delVids(l.slice(0, l.findIndex(x => x.vid === vid) + 1)); }
     if (k === 'add') addDlg('https://youtu.be/' + vid);
@@ -1263,7 +1271,7 @@ function groupView() {
   const n = newCount(list), gt = load('gtab', 'ch');
   const seg = [['ch', '채널'], ['v', '영상']].map(x => `<button class="pill" data-gt="${x[0]}" style="${x[0] === gt ? 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700' : ''}">${x[1]}</button>`).join('');
   const body = gt === 'v'
-    ? weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', '<div class="center"><span class="vs">이번 주에 올라온 영상이 없습니다</span></div>')
+    ? (n > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>새 영상 ${Math.min(n, SEQ)}개 차례대로 보기</span></button>` : '') + weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', '<div class="center"><span class="vs">이번 주에 올라온 영상이 없습니다</span></div>')
     : (list.length ? list.map(s => chRow(s)).join('') : '<div class="center"><span class="vs">채널이 없습니다</span></div>') + '<button class="add" data-act="organize-g">채널 분류</button>';
   return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><span style="flex:1"></span>${n ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}<button class="ib" data-act="gmenu" aria-label="메뉴">${ic.more}</button></div>
     <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}</div>
@@ -1407,7 +1415,7 @@ function wide() {
     <div class="col"><div class="top"><h2>${esc(title)}</h2><div class="vs" style="margin-top:4px">채널 ${list.length}개</div></div>
       <div class="list">${list.map(s => chRow(s, view.wc === s.id ? 'aria-current="true"' : '', false, true)).join('')}</div></div>
     <div class="feed"><div class="bar">
-      ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="csort">채널: ${label(chSorts, data.sort.channels)}</button><button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${newCount(list) ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}
+      ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="csort">채널: ${label(chSorts, data.sort.channels)}</button><button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${(wc ? newCount([wc]) : newCount(list)) > 1 ? '<button class="pill" data-act="playall">차례대로 보기</button>' : ''}${newCount(list) ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}
       <span style="flex:1"></span><button class="pill" data-act="gsort">그룹: ${label(groupSorts, data.sort.groups)}</button>
       <button class="pill p" data-act="organize-w">채널 분류</button></div>
       <div class="grid">${wc ? (feedOf([wc]).map(vCard).join('') || '<div class="vs">불러온 영상이 없습니다</div>') : weekFeed(list, vCard, '', '')}</div></div>
