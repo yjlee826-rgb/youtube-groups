@@ -325,7 +325,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-07a';
+const VER = '2026-12-08a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1023,7 +1023,7 @@ function feedSecs(list) {   // 새 영상은 올린 날짜별, 지운 영상은 
 function delVids(l) {
   if (!l.length) return;
   dismiss(l); save(1); render();
-  toast(l.length > 1 ? `새 영상 ${l.length}개를 목록에서 지웠습니다` : '새 영상 목록에서 지웠습니다', '되돌리기', () => { revive(l); save(1); render(); });
+  toast(l.length > 1 ? `${l.every(isShort) ? '쇼츠' : '영상'} ${l.length}개를 새 영상 목록에서 지웠습니다` : '새 영상 목록에서 지웠습니다', '되돌리기', () => { revive(l); save(1); render(); });
 }
 function revVids(l) {
   if (!l.length) return;
@@ -1371,7 +1371,7 @@ function groupView() {
   const body = gt !== 'ch'
     ? (nk > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>새 ${gk === 's' ? '쇼츠' : '영상'} ${Math.min(nk, SEQ)}개 차례대로 보기</span></button>` : '') + weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', `<div class="center"><span class="vs">새 ${gk === 's' ? '쇼츠가' : '영상이'} 없습니다</span></div>`, gk)
     : (list.length ? list.map(s => chRow(s)).join('') : '<div class="center"><span class="vs">채널이 없습니다</span></div>') + '<button class="add" data-act="organize-g">채널 분류</button>';
-  return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><span style="flex:1"></span>${n ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}<button class="ib" data-act="gmenu" aria-label="메뉴">${ic.more}</button></div>
+  return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><span style="flex:1"></span>${(gt === 'ch' ? n : nk) ? `<button class="pill" data-act="allseen">${gt === 'ch' ? '' : gk === 's' ? '쇼츠 ' : '영상 '}모두 봤음</button>` : ''}<button class="ib" data-act="gmenu" aria-label="메뉴">${ic.more}</button></div>
     <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}</div>
     <div class="seg" style="padding:0 0 14px">${seg}</div></div>
   <div class="main">${body}</div>`;
@@ -1514,7 +1514,7 @@ function wide() {
       <div class="list">${list.map(s => chRow(s, view.wc === s.id ? 'aria-current="true"' : '', false, true)).join('')}</div></div>
     <div class="feed"><div class="bar">
       ${['v', 's'].map(k => `<button class="pill${wKind() === k ? ' p' : ''}" data-wk="${k}">${k === 's' ? '쇼츠' : '영상'}</button>`).join('')}<span class="bsep"></span>
-      ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length > 1 ? '<button class="pill" data-act="playall">차례대로 보기</button>' : ''}${newCount(list) ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}
+      ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length > 1 ? '<button class="pill" data-act="playall">차례대로 보기</button>' : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length ? `<button class="pill" data-act="allseen">${wKind() === 's' ? '쇼츠' : '영상'} 모두 봤음</button>` : ''}
       <span style="flex:1"></span><button class="pill p" data-act="organize-w">채널 분류</button></div>
       <div class="grid">${wc ? (ofKind(feedOf([wc]), wKind()).map(v => vCard(v)).join('') || `<div class="vs">불러온 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`) : weekFeed(list, vCard, '', `<div class="vs">새 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`, wKind())}</div></div>
   </div>`;
@@ -1628,7 +1628,10 @@ $app.addEventListener('click', e => {
     case 'organize-g': go({ name: 'organize', gid: view.id, filter: 'in' }); break;
     case 'selall': { const all = [...$app.querySelectorAll('[data-sel]')].map(b => b.dataset.sel); const every = all.every(x => sel.has(x)); all.forEach(x => every ? sel.delete(x) : sel.add(x)); render(); break; }
     case 'allseenall': known().forEach(s => seenCh(s.id)); save(1); render(); break;
-    case 'allseen': { const g = cur(); if (g) chOf(g).forEach(s => seenCh(s.id)); save(1); render(); break; }
+    case 'allseen': {   // 영상·쇼츠 탭이면 그 종류만(PC에서 채널을 골랐으면 그 채널만), 휴대폰 채널 탭이면 그룹 전체
+      if (view.name === 'group' && load('gtab', 'ch') === 'ch') { const g = cur(); if (g) chOf(g).forEach(s => seenCh(s.id)); save(1); render(); }
+      else delVids(seqSrc().l);
+      break; }
     case 'gmenu': { const g = cur(); if (!g) break; choose(`그룹 설정 · ${g.name}`, [['rename', '이름 바꾸기'], ['org', '채널 분류'], ['del', '그룹 삭제', 'danger']], '', v => {
       if (v === 'org') go({ name: 'organize', gid: g.id, filter: 'in', from: view.name });
       if (v === 'rename') ask('그룹 이름', g.name, n => { g.name = n; save(); render(); });
