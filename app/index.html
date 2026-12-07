@@ -325,7 +325,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-06d';
+const VER = '2026-12-07a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -440,11 +440,10 @@ function compact(d) {
 const newVids = id => vidsOf(id).filter(v => isNewV(id, v));
 const isNew = id => newVids(id).length > 0;
 const feedOf = list => list.flatMap(s => vidsOf(s.id).map(v => ({ ...v, ch: s.id, chTitle: s.title }))).sort((a, b) => b.t - a.t);
-// 피드 = 최근 7일 안에 올라온 영상 전부 (이번 주에 안 올린 채널은 채널 목록에서 봄)
+// 그룹 피드 = 아직 안 본 새 영상 전부
 const WEEK = 7 * 86400000;
-function weekFeed(list, row, divider, empty, k) {   // k: 'v' 영상만, 's' 쇼츠만
-  const cut = Date.now() - WEEK;
-  return (k ? ofKind(feedOf(list), k) : feedOf(list)).filter(v => v.t >= cut).map(v => row(v)).join('') || empty;
+function weekFeed(list, row, divider, empty, k) {   // k: 'v' 영상만, 's' 쇼츠만. 아직 안 본 새 영상만 (본 영상은 '지운 영상' 칸과 채널 화면에서)
+  return (k ? ofKind(feedOf(list), k) : feedOf(list)).filter(v => isNewV(v.ch, v)).map(v => row(v)).join('') || empty;   // 새 영상 화면과 같은 기준
 }
 const curGroup = () => data.groups.find(x => x.id === (view.name === 'group' ? view.id : view.wg));
 const grouped = () => { const s = new Set(); data.groups.forEach(g => g.ch.forEach(c => s.add(c))); return s; };
@@ -1370,7 +1369,7 @@ function groupView() {
   const seg = [['ch', '채널'], ['v', '영상'], ['s', '쇼츠']].map(x => `<button class="pill" data-gt="${x[0]}" style="${x[0] === gt ? 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700' : ''}">${x[1]}</button>`).join('');
   const gk = gt === 's' ? 's' : 'v', nk = gt === 'ch' ? 0 : ofKind(feedOf(list).filter(v => isNewV(v.ch, v)), gk).length;
   const body = gt !== 'ch'
-    ? (nk > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>새 ${gk === 's' ? '쇼츠' : '영상'} ${Math.min(nk, SEQ)}개 차례대로 보기</span></button>` : '') + weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', `<div class="center"><span class="vs">이번 주에 올라온 ${gk === 's' ? '쇼츠가' : '영상이'} 없습니다</span></div>`, gk)
+    ? (nk > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>새 ${gk === 's' ? '쇼츠' : '영상'} ${Math.min(nk, SEQ)}개 차례대로 보기</span></button>` : '') + weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', `<div class="center"><span class="vs">새 ${gk === 's' ? '쇼츠가' : '영상이'} 없습니다</span></div>`, gk)
     : (list.length ? list.map(s => chRow(s)).join('') : '<div class="center"><span class="vs">채널이 없습니다</span></div>') + '<button class="add" data-act="organize-g">채널 분류</button>';
   return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><span style="flex:1"></span>${n ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}<button class="ib" data-act="gmenu" aria-label="메뉴">${ic.more}</button></div>
     <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}</div>
@@ -1457,7 +1456,7 @@ const dRow = v => `<button class="drow ${isNewV(v.ch, v) ? '' : 'seen'}" data-v=
 function deck() {
   const gs = sortGroups(data.groups);
   return `<div class="deck"><div class="head"><div class="row" style="padding-bottom:10px"><h1>나란히 보기</h1><button class="pill" data-act="back">닫기</button></div></div>
-  <div class="cols">${gs.map(g => { const l = chOf(g), n = newCount(l); return `<section class="dcol"><button class="dh" data-g="${g.id}"><span>${esc(g.name)}</span>${n ? `<span class="badge">${n}</span>` : ''}</button><div class="dl">${weekFeed(l, dRow, '<div class="divi">이전</div>', '<div class="center"><span class="vs">이번 주에 올라온 영상이 없습니다</span></div>')}</div></section>`; }).join('')}</div></div>`;
+  <div class="cols">${gs.map(g => { const l = chOf(g), n = newCount(l); return `<section class="dcol"><button class="dh" data-g="${g.id}"><span>${esc(g.name)}</span>${n ? `<span class="badge">${n}</span>` : ''}</button><div class="dl">${weekFeed(l, dRow, '<div class="divi">이전</div>', '<div class="center"><span class="vs">새 영상이 없습니다</span></div>')}</div></section>`; }).join('')}</div></div>`;
 }
 function reorder() {
   return `<div class="head"><div class="row"><h1 style="font-size:20px">그룹 순서</h1><button class="pill" data-act="back">완료</button></div><div class="meta"></div></div>
@@ -1517,7 +1516,7 @@ function wide() {
       ${['v', 's'].map(k => `<button class="pill${wKind() === k ? ' p' : ''}" data-wk="${k}">${k === 's' ? '쇼츠' : '영상'}</button>`).join('')}<span class="bsep"></span>
       ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length > 1 ? '<button class="pill" data-act="playall">차례대로 보기</button>' : ''}${newCount(list) ? '<button class="pill" data-act="allseen">모두 봤음</button>' : ''}
       <span style="flex:1"></span><button class="pill p" data-act="organize-w">채널 분류</button></div>
-      <div class="grid">${wc ? (ofKind(feedOf([wc]), wKind()).map(v => vCard(v)).join('') || `<div class="vs">불러온 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`) : weekFeed(list, vCard, '', '', wKind())}</div></div>
+      <div class="grid">${wc ? (ofKind(feedOf([wc]), wKind()).map(v => vCard(v)).join('') || `<div class="vs">불러온 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`) : weekFeed(list, vCard, '', `<div class="vs">새 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`, wKind())}</div></div>
   </div>`;
 }
 
