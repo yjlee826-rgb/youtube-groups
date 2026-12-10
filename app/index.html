@@ -148,10 +148,12 @@ button.sec{width:100%;text-align:left}
 .tabbar{display:flex;border-top:1px solid var(--line);background:var(--panel);padding:6px 0 calc(env(safe-area-inset-bottom) + 4px);flex:none}
 .tb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--sub);padding:4px 0}
 .ytcap{flex:none;align-self:center;display:flex;align-items:center;margin:0 2px;padding:3px;border-radius:999px;background:var(--bur);border:1px solid color-mix(in srgb,var(--gold) 60%,transparent)}
-.ytcap button{width:40px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+.ytcap button{width:54px;height:42px;border-radius:999px;display:flex;align-items:center;justify-content:center}
 .ytcap button:active{background:color-mix(in srgb,var(--gold) 18%,transparent)}
-.ytcap i{width:1px;height:16px;background:color-mix(in srgb,var(--gold) 45%,transparent)}
+.ytcap i{width:1px;height:22px;background:color-mix(in srgb,var(--gold) 45%,transparent)}
 .fbar .ytcap{border:0;padding:0 4px;background:transparent}
+.fbar .ytcap button{width:48px;height:40px}
+.fbar .ytcap svg{transform:scale(.85)}
 .tb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .tb.on{color:var(--dot)}
 .app.tbar .main{padding-bottom:16px}
@@ -330,7 +332,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-10b';
+const VER = '2026-12-10c';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1233,7 +1235,7 @@ const NAV = [['home', '홈', 'home'], ['subs', '구독', 'sub'], ['pl', '재생�
 const topOf = n => ({ group: 'subs', plv: 'pl', feedall: 'home' }[n] || n);
 // 아래 알약 탭을 숨기는 화면: 나란히 보기, 채널 분류, 곡을 골라 둔 재생목록 편집 (아래에 뜨는 실행 막대와 겹치지 않게)
 const ytOk = () => !['more', 'review', 'reorder', 'organize'].includes(view.name) && !view.edit;   // 유튜브 알약: 관리(설정)와 편집 화면만 빼고 어디서나
-const ytCap = () => `<span class="ytcap" ${ytOk() ? '' : 'style="visibility:hidden" aria-hidden="true"'}><button data-act="openyt" aria-label="유튜브 앱 열기"><svg width="20" height="14" viewBox="0 0 20 14"><rect x=".5" y=".5" width="19" height="13" rx="3.5" fill="var(--gold)"/><path d="M8 4v6l5-3z" fill="var(--bur)"/></svg></button><i></i><button data-act="openytm" aria-label="유튜브 뮤직 앱 열기"><svg width="17" height="17" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="var(--gold)"/><circle cx="8" cy="8" r="4.3" fill="none" stroke="var(--bur)" stroke-width="1"/><path d="M6.8 5.6v4.8L10.6 8z" fill="var(--bur)"/></svg></button></span>`;   // 관리에서는 자리만 남겨 탭이 움직이지 않게
+const ytCap = () => `<span class="ytcap" ${ytOk() ? '' : 'style="visibility:hidden" aria-hidden="true"'}><button data-act="openyt" aria-label="유튜브 앱 열기"><svg width="30" height="21" viewBox="0 0 20 14"><rect x=".5" y=".5" width="19" height="13" rx="3.5" fill="var(--gold)"/><path d="M8 4v6l5-3z" fill="var(--bur)"/></svg></button><i></i><button data-act="openytm" aria-label="유튜브 뮤직 앱 열기"><svg width="25" height="25" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="var(--gold)"/><circle cx="8" cy="8" r="4.3" fill="none" stroke="var(--bur)" stroke-width="1"/><path d="M6.8 5.6v4.8L10.6 8z" fill="var(--bur)"/></svg></button></span>`;   // 관리에서는 자리만 남겨 탭이 움직이지 않게
 const withCap = items => items.slice(0, 2).join('') + ytCap() + items.slice(2).join('');
 const noFb = () => view.name === 'deck' || view.name === 'organize' || !!(view.edit && tsel.size);
 const fbar = () => `<nav class="fbar">${withCap(NAV.map(([k, t, i]) => `<button class="fb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
