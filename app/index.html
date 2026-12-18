@@ -201,6 +201,7 @@ button.sec{width:100%;text-align:left}
 .obar{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;background:var(--card);border-top:1px solid var(--line);padding:12px 18px calc(env(safe-area-inset-bottom) + 12px);margin-top:12px}
 .obar b{flex:1;font-size:15px}
 .obar .btn{flex:none;height:46px;padding:0 22px}
+.obar .btn.ub{padding:0 16px;border:1px solid var(--line);color:#E8837A}
 /* 새 영상 화면 */
 .fsec{display:flex;align-items:baseline;gap:8px;padding:20px 18px 6px}
 .fsec h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.3px}
@@ -332,7 +333,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-10c';
+const VER = '2026-12-19a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -985,7 +986,7 @@ function dropUnsubbed() {
   ungroup(gone);
   toast(`구독 해지한 채널 ${gone.length}개를 그룹에서 뺐습니다`, '다시 구독', () => gone.forEach(c => toggleSub(c)));
 }
-async function toggleSub(id, track) {
+async function toggleSub(id, track, quiet) {   // quiet: 여러 개를 한꺼번에 처리할 때 알림을 한 번만 띄우려고
   const s = subOf(id); if (!s || busy.has(id)) return;
   busy.add(id); render();
   try {
@@ -995,7 +996,7 @@ async function toggleSub(id, track) {
     } else {
       await api('https://www.googleapis.com/youtube/v3/subscriptions?id=' + s.sid, { method: 'DELETE' });
       subs = subs.filter(x => x.id !== id); extra[id] = { id, title: s.title, thumb: s.thumb }; keep('extra', extra); if (track) dropped.add(id); ungroup([id]);
-      setTimeout(() => toast(`${s.title} 구독을 해제했습니다`, '되돌리기', () => toggleSub(id, track)), 0);
+      if (!quiet) setTimeout(() => toast(`${s.title} 구독을 해제했습니다`, '되돌리기', () => toggleSub(id, track)), 0);
     }
     keep('subs', subs);
   } catch (e) { e === 'auth' ? needAuth() : toast(e === 403 ? '오늘 한도를 다 썼습니다' : '실패했습니다'); }
@@ -1402,7 +1403,7 @@ function organize() {
   return `<div class="head"><div class="row"><button class="pill" data-act="${gid ? 'backg' : 'back'}" style="border:0;padding:0">닫기</button><h1 style="font-size:18px;text-align:center">채널 분류</h1><button class="pill" data-act="selall" style="border:0;padding:0">전체 선택</button></div>
     <div class="seg" style="padding:6px 0 16px">${segs.map(s => `<button class="pill" data-f="${s[0]}" style="${s[0] === f ? 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700' : ''}">${s[1]}</button>`).join('')}</div></div>
   <div class="main" style="padding-bottom:${sel.size ? 0 : 24}px">${secs.map(x => (x.name ? `<div class="fsec"><h2>${esc(x.name)}</h2><span class="n">${x.list.length}</span></div>` : '') + x.list.map(row).join('')).join('') || '<div class="center"><span class="vs">분류할 채널이 없습니다</span></div>'}
-  ${sel.size ? `<div class="obar"><b>${sel.size}개 선택</b><button class="btn p" data-act="gmove">그룹 옮기기</button></div>` : ''}</div>`;
+  ${sel.size ? `<div class="obar"><b>${sel.size}개 선택</b><button class="btn ub" data-act="gunsub">구독 해제</button><button class="btn p" data-act="gmove">그룹 옮기기</button></div>` : ''}</div>`;
 }
 // 그룹 고르는 창: 채널 하나(줄의 그룹 칩)든 여러 개(선택 후 '그룹 옮기기')든 같은 창
 function groupDlg(ids) {
@@ -1609,6 +1610,12 @@ $app.addEventListener('click', e => {
     case 'wmfont': wmDlg(); break;
     case 'wcclear': view.wc = null; render(); break;
     case 'gmove': groupDlg([...sel]); break;
+    case 'gunsub': { const ids = [...sel].filter(id => !subOf(id)?.off); if (!ids.length) break;
+      choose(ids.length > 1 ? `${ids.length}개 채널 구독 해제` : subOf(ids[0]).title, [['y', '구독 해제', 'danger']], '', async () => {
+        sel.clear(); for (const id of ids) await toggleSub(id, false, true);
+        const done = ids.filter(id => subOf(id)?.off);
+        if (done.length) toast(done.length > 1 ? `${done.length}개 채널 구독을 해제했습니다` : `${subOf(done[0]).title} 구독을 해제했습니다`, '되돌리기', async () => { for (const id of done) await toggleSub(id, false, true); });
+      }); break; }
     case 'playall': playSeq(); break;
     case 'openyt': openUrl('https://www.youtube.com/'); break;
     case 'openytm': openUrl('https://music.youtube.com/'); break;
