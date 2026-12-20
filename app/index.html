@@ -147,6 +147,15 @@ button.sec{width:100%;text-align:left}
 .divi::after{content:'';flex:1;height:1px;background:var(--line)}
 .app{position:relative}
 .tabbar{display:flex;align-items:center;position:absolute;z-index:20;left:0;right:0;margin:0 auto;bottom:max(12px, env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:520px;padding:5px 4px;border-radius:32px;background:color-mix(in srgb,var(--panel) 74%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:.5px solid color-mix(in srgb,var(--gold) 26%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.32);transition:width .28s ease,padding .28s ease}
+/* 유리 질감 (Apple Liquid Glass에 가깝게): 흐림 + 채도, 위쪽 빛 반사, 가장자리 빛, 고른 탭 아래 유리 방울 */
+:root{--glass:rgba(38,24,24,.34);--glass-hl:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.16);--glass-on:rgba(255,255,255,.10)}
+@media (prefers-color-scheme: light){:root:not([data-theme=dark]){--glass:rgba(255,255,255,.42);--glass-hl:rgba(255,255,255,.95);--glass-edge:rgba(255,255,255,.7);--glass-on:rgba(255,255,255,.55)}}
+:root[data-theme=light]{--glass:rgba(255,255,255,.42);--glass-hl:rgba(255,255,255,.95);--glass-edge:rgba(255,255,255,.7);--glass-on:rgba(255,255,255,.55)}
+.tabbar{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 55%),var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.9) brightness(1.06);backdrop-filter:blur(16px) saturate(1.9) brightness(1.06);border:.5px solid var(--glass-edge);box-shadow:inset 0 1px .5px var(--glass-hl),inset 0 -1px 1px rgba(255,255,255,.05),inset 1px 0 1px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.30),0 2px 6px rgba(0,0,0,.18);isolation:isolate}
+.tabbar::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(120% 140% at 18% -30%,rgba(255,255,255,.22),transparent 55%),radial-gradient(90% 120% at 100% 130%,rgba(228,196,126,.10),transparent 60%)}
+.tabbar .tb{border-radius:26px;transition:background .25s,box-shadow .25s}
+.tabbar .tb.on{background:var(--glass-on);box-shadow:inset 0 1px .5px var(--glass-hl),inset 0 0 0 .5px var(--glass-edge)}
+.tabbar .ytcap{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),color-mix(in srgb,var(--bur) 78%,transparent);box-shadow:inset 0 1px .5px rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.25)}
 .tabbar.mini{width:min(300px, calc(100% - 24px));padding:3px 6px}
 .tb span{transition:opacity .2s,max-height .28s;max-height:16px;overflow:hidden}
 .tabbar.mini .tb span{opacity:0;max-height:0}
@@ -346,7 +355,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-21a';
+const VER = '2026-12-21b';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
