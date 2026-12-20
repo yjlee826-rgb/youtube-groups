@@ -182,6 +182,10 @@ button.sec{width:100%;text-align:left}
 .newcta svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .newcta.none{box-shadow:inset 0 0 0 1px var(--line);color:var(--sub);font-weight:500}
 .newcta.play{margin-top:18px;margin-bottom:2px;gap:8px}
+.vsort{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none}
+.head .meta:has(.vsort){display:flex;align-items:center;gap:8px;padding-top:0;padding-bottom:12px}
+.meta .vsort{height:30px;padding:0 11px;font-size:13px;border-radius:15px;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold);white-space:nowrap}
+.vsort svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .bsep{width:1px;height:20px;background:var(--line);margin:0 4px;flex:none}
 .newcta.play svg{width:15px;height:15px;fill:currentColor;stroke:none}
 .sql{max-height:46vh;overflow-y:auto;margin:0 -18px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -333,7 +337,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-19a';
+const VER = '2026-12-20a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -451,7 +455,7 @@ const feedOf = list => list.flatMap(s => vidsOf(s.id).map(v => ({ ...v, ch: s.id
 // 그룹 피드 = 아직 안 본 새 영상 전부
 const WEEK = 7 * 86400000;
 function weekFeed(list, row, divider, empty, k) {   // k: 'v' 영상만, 's' 쇼츠만. 아직 안 본 새 영상만 (본 영상은 '지운 영상' 칸과 채널 화면에서)
-  return (k ? ofKind(feedOf(list), k) : feedOf(list)).filter(v => isNewV(v.ch, v)).map(v => row(v)).join('') || empty;   // 새 영상 화면과 같은 기준
+  return ord((k ? ofKind(feedOf(list), k) : feedOf(list)).filter(v => isNewV(v.ch, v))).map(v => row(v)).join('') || empty;   // 새 영상 화면과 같은 기준
 }
 const curGroup = () => data.groups.find(x => x.id === (view.name === 'group' ? view.id : view.wg));
 const grouped = () => { const s = new Set(); data.groups.forEach(g => g.ch.forEach(c => s.add(c))); return s; };
@@ -917,7 +921,7 @@ function seqSrc() {
   const wide = view.name !== 'group', id = wide ? view.wg : view.id, g = data.groups.find(x => x.id === id), wc = wide && view.wc && subOf(view.wc);
   const src = wc ? [wc] : id === 'un' ? unsorted() : g ? chOf(g) : [];
   const k = wide ? wKind() : load('gtab', 'ch') === 's' ? 's' : 'v';
-  return { l: ofKind(feedOf(src).filter(v => isNewV(v.ch, v)), k), name: (wc ? wc.title : id === 'un' ? '그룹 없음' : g ? g.name : '새 영상') + (k === 's' ? ' 쇼츠' : '') };
+  return { l: ord(ofKind(feedOf(src).filter(v => isNewV(v.ch, v)), k)), name: (wc ? wc.title : id === 'un' ? '그룹 없음' : g ? g.name : '새 영상') + (k === 's' ? ' 쇼츠' : '') };
 }
 function playSeq(from) {
   const { l, name } = seqSrc(), i = from ? Math.max(l.findIndex(v => v.vid === from), 0) : 0;
@@ -1007,7 +1011,7 @@ function vidMenu(ch, vid) {
   const w = !isNewV(ch, v);
   choose(v.title, [...(seqHere() && !w ? [['seq', '여기부터 차례대로 보기']] : []), ...(view.name === 'feedall' && !w ? [['upto', '맨 위부터 여기까지 지우기']] : []), ['add', '재생목록에 추가'], ['w', w ? '새 영상으로 되살리기' : '새 영상 목록에서 지우기'], ['ch', '채널로 가기']], '', k => {
     if (k === 'seq') playSeq(vid);
-    if (k === 'upto') { const l = feedSecs(feedNew()).flatMap(x => x.list); delVids(l.slice(0, l.findIndex(x => x.vid === vid) + 1)); }
+    if (k === 'upto') { const l = feedSecs(feedCur()).flatMap(x => x.list); delVids(l.slice(0, l.findIndex(x => x.vid === vid) + 1)); }   // 지금 보는 칸(영상 또는 쇼츠)에서 화면 순서대로
     if (k === 'add') addDlg('https://youtu.be/' + vid);
     if (k === 'w') { (w ? revive : dismiss)([v]); save(1); render(); }
     if (k === 'ch') openChannel(ch);
@@ -1019,6 +1023,9 @@ const feedGone = () => feedOf(known()).filter(v => v.t > data.since && v.t > Dat
 const isShort = v => !!v.s;
 const ofKind = (l, k) => l.filter(v => k === 's' ? isShort(v) : !isShort(v));
 const feedKind = () => view.ft === 'short' ? 's' : 'v';
+const vOld = () => data.sort.vids === 'old';   // 새 영상 정렬: 최신순(기본) / 오래된 순. 차례대로 보기는 화면 순서 그대로 틂
+const ord = l => vOld() ? [...l].sort((a, b) => a.t - b.t) : l;
+const vsortBtn = cls => `<button class="${cls} vsort" data-act="vsort"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>${vOld() ? '오래된 순' : '최신순'}</button>`;
 const feedCur = () => view.ft === 'gone' ? feedGone() : ofKind(feedNew(), feedKind());
 const wKind = () => load('wkind', 'v');   // PC·태블릿 그룹 화면에서 고른 종류
 function feedSecs(list) {   // 새 영상은 올린 날짜별, 지운 영상은 지운 날짜별 구간
@@ -1026,7 +1033,7 @@ function feedSecs(list) {   // 새 영상은 올린 날짜별, 지운 영상은 
   const cuts = gone ? [['오늘 지움', d0], ['어제', d0 - DAY], ['최근 7일', n - 7 * DAY], ['그 전', 1], ['전에 지운 영상', -Infinity]] : [['최근 24시간', n - DAY], ['최근 7일', n - 7 * DAY], ['그 전', -Infinity]];
   const out = cuts.map(([name]) => ({ name, list: [] }));
   list.forEach(v => out[cuts.findIndex(c => at(v) >= c[1])].list.push(v));
-  return out.filter(x => x.list.length);
+  return !gone && vOld() ? out.filter(x => x.list.length).reverse().map(x => ({ ...x, list: ord(x.list) })) : out.filter(x => x.list.length);
 }
 function delVids(l) {
   if (!l.length) return;
@@ -1339,7 +1346,7 @@ function feedall() {
     return `<div class="fsec"><h2>${x.name}</h2><span class="n">${x.list.length}</span><button class="fall" data-fsec="${i}">${x.list.length}개 ${gone ? '되살리기' : '지우기'}</button></div>${show.map(fRow).join('')}`; }).join('');
   const segOn = 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700';
   return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><h1>새 영상</h1>${!gone && nNew ? '<button class="pill" data-act="fdelall">모두 지우기</button>' : ''}</div>
-    <div class="meta">${gone ? '봤거나 지운 영상 · 최근 30일' : '지워도 유튜브에는 그대로 남습니다'}</div>
+    <div class="meta">${gone ? '봤거나 지운 영상 · 최근 30일' : '지워도 유튜브에는 그대로 남습니다' + vsortBtn('')}</div>
     <div class="seg" style="padding:0 0 14px"><button class="pill" data-ft="new" style="${!gone && view.ft !== 'short' ? segOn : ''}">영상${nV ? ' ' + nV : ''}</button><button class="pill" data-ft="short" style="${view.ft === 'short' ? segOn : ''}">쇼츠${nS ? ' ' + nS : ''}</button><button class="pill" data-ft="gone" style="${gone ? segOn : ''}">지운 영상${nG ? ' ' + nG : ''}</button></div></div>
   <div class="main">${!gone && nNew > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>위에서부터 ${nNew > SEQ ? SEQ + '개 ' : ''}차례대로 보기</span></button>` : ''}${body || `<div class="center"><span class="vs">${gone ? '최근 30일 안에 지운 영상이 없습니다' : '새 영상을 모두 확인했습니다'}</span></div>`}
     ${all.length > lim ? `<button class="add" data-act="fmore" style="border-style:solid">더 보기 · 남은 ${all.length - lim}개</button>` : ''}</div>`;
@@ -1383,7 +1390,7 @@ function groupView() {
     ? (nk > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>새 ${gk === 's' ? '쇼츠' : '영상'} ${Math.min(nk, SEQ)}개 차례대로 보기</span></button>` : '') + weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', `<div class="center"><span class="vs">새 ${gk === 's' ? '쇼츠가' : '영상이'} 없습니다</span></div>`, gk)
     : (list.length ? list.map(s => chRow(s)).join('') : '<div class="center"><span class="vs">채널이 없습니다</span></div>') + '<button class="add" data-act="organize-g">채널 분류</button>';
   return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><span style="flex:1"></span>${(gt === 'ch' ? n : nk) ? `<button class="pill" data-act="allseen">${gt === 'ch' ? '' : gk === 's' ? '쇼츠 ' : '영상 '}모두 봤음</button>` : ''}<button class="ib" data-act="gmenu" aria-label="메뉴">${ic.more}</button></div>
-    <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}</div>
+    <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}${gt === 'ch' ? '' : vsortBtn('')}</div>
     <div class="seg" style="padding:0 0 14px">${seg}</div></div>
   <div class="main">${body}</div>`;
 }
@@ -1524,7 +1531,7 @@ function wide() {
     <div class="col"><div class="top"><h2>${esc(title)}</h2><div class="ctop"><span class="vs">채널 ${list.length}개</span>${g ? `<button class="rsort" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div></div>
       <div class="list">${list.map(s => chRow(s, view.wc === s.id ? 'aria-current="true"' : '', false, true)).join('')}</div></div>
     <div class="feed"><div class="bar">
-      ${['v', 's'].map(k => `<button class="pill${wKind() === k ? ' p' : ''}" data-wk="${k}">${k === 's' ? '쇼츠' : '영상'}</button>`).join('')}<span class="bsep"></span>
+      ${['v', 's'].map(k => `<button class="pill${wKind() === k ? ' p' : ''}" data-wk="${k}">${k === 's' ? '쇼츠' : '영상'}</button>`).join('')}${vsortBtn('pill')}<span class="bsep"></span>
       ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length > 1 ? '<button class="pill" data-act="playall">차례대로 보기</button>' : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length ? `<button class="pill" data-act="allseen">${wKind() === 's' ? '쇼츠' : '영상'} 모두 봤음</button>` : ''}
       <span style="flex:1"></span><button class="pill p" data-act="organize-w">채널 분류</button></div>
       <div class="grid">${wc ? (ofKind(feedOf([wc]), wKind()).map(v => vCard(v)).join('') || `<div class="vs">불러온 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`) : weekFeed(list, vCard, '', `<div class="vs">새 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`, wKind())}</div></div>
@@ -1603,6 +1610,7 @@ $app.addEventListener('click', e => {
     case 'backg': go({ name: 'group', id: view.gid }); break;
     case 'gsort': choose('그룹 정렬', groupSorts, data.sort.groups, v => { data.sort.groups = v; save(); render(); }); break;
     case 'psort': choose('재생목록 정렬', plSorts, plSortKey(), v => { data.sort.pls = v; save(); render(); }); break;
+    case 'vsort': data.sort.vids = vOld() ? 'new' : 'old'; save(); render(); break;
     case 'csort': choose('채널 정렬', chSorts, data.sort.channels, v => { data.sort.channels = v; save(); render(); }); break;
     case 'reorder': go({ name: 'reorder', from: view.name }); break;
     case 'tab-sub': go({ name: 'subs', wg: view.wg }); break;
