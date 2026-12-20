@@ -76,9 +76,9 @@ a{color:inherit;text-decoration:none}
 .logo{width:72px;height:72px;border-radius:18px}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1}
-.has-relog .toast,.has-tb .toast{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+.has-relog .toast,.has-tb .toast{bottom:calc(max(12px, env(safe-area-inset-bottom)) + 84px)}
 .has-tb.has-relog .toast{bottom:calc(env(safe-area-inset-bottom) + 140px)}
-.has-tb .relog{bottom:calc(env(safe-area-inset-bottom) + 80px)}
+.has-tb .relog{bottom:calc(max(12px, env(safe-area-inset-bottom)) + 82px)}
 /* PC·태블릿 아래 가운데 알약 모양 탭: 왼쪽 메뉴(264px)를 뺀 내용 영역의 가운데 */
 .fbar{display:none}
 @media (min-width:900px){
@@ -145,7 +145,13 @@ button.sec{width:100%;text-align:left}
 .drow .vt{font-size:14px}.drow .vs{font-size:13px}
 .divi{display:flex;align-items:center;gap:12px;color:var(--sub);font-size:14px;font-weight:600;padding:14px 12px 6px}
 .divi::after{content:'';flex:1;height:1px;background:var(--line)}
-.tabbar{display:flex;border-top:1px solid var(--line);background:var(--panel);padding:6px 0 calc(env(safe-area-inset-bottom) + 4px);flex:none}
+.app{position:relative}
+.tabbar{display:flex;align-items:center;position:absolute;z-index:20;left:0;right:0;margin:0 auto;bottom:max(12px, env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:520px;padding:5px 4px;border-radius:32px;background:color-mix(in srgb,var(--panel) 74%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border:.5px solid color-mix(in srgb,var(--gold) 26%,transparent);box-shadow:0 8px 28px rgba(0,0,0,.32);transition:width .28s ease,padding .28s ease}
+.tabbar.mini{width:min(300px, calc(100% - 24px));padding:3px 6px}
+.tb span{transition:opacity .2s,max-height .28s;max-height:16px;overflow:hidden}
+.tabbar.mini .tb span{opacity:0;max-height:0}
+.tabbar.mini .tb{gap:0;padding:6px 0}
+.tabbar.mini .ytcap button{height:34px;width:46px}
 .tb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--sub);padding:4px 0}
 .ytcap{flex:none;align-self:center;display:flex;align-items:center;margin:0 2px;padding:3px;border-radius:999px;background:var(--bur);border:1px solid color-mix(in srgb,var(--gold) 60%,transparent)}
 .ytcap button{width:54px;height:42px;border-radius:999px;display:flex;align-items:center;justify-content:center}
@@ -154,9 +160,9 @@ button.sec{width:100%;text-align:left}
 .fbar .ytcap{border:0;padding:0 4px;background:transparent}
 .fbar .ytcap button{width:48px;height:40px}
 .fbar .ytcap svg{transform:scale(.85)}
-.tb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.tb svg{width:24px;height:24px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .tb.on{color:var(--dot)}
-.app.tbar .main{padding-bottom:16px}
+.app.tbar .main{padding-bottom:calc(max(12px, env(safe-area-inset-bottom)) + 92px)}   /* 떠 있는 탭 막대 아래로 마지막 줄이 가리지 않게 */
 .logo-s{width:30px;height:30px;border-radius:8px;flex:none}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;padding:0 18px}
 .tile{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:0 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:500;text-align:left}
@@ -340,7 +346,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-20b';
+const VER = '2026-12-21a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1256,7 +1262,11 @@ const ytCap = () => `<span class="ytcap" ${ytOk() ? '' : 'style="visibility:hidd
 const withCap = items => items.slice(0, 2).join('') + ytCap() + items.slice(2).join('');
 const noFb = () => view.name === 'deck' || view.name === 'organize' || !!(view.edit && tsel.size);
 const fbar = () => `<nav class="fbar">${withCap(NAV.map(([k, t, i]) => `<button class="fb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
-const tabbar = () => `<nav class="tabbar">${withCap(NAV.map(([k, t, i]) => `<button class="tb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}${t}</button>`))}</nav>`;
+const tabbar = () => `<nav class="tabbar">${withCap(NAV.map(([k, t, i]) => `<button class="tb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
+// 떠 있는 탭 막대: 목록을 아래로 내리면 글자를 숨기고 작아지고, 위로 올리거나 맨 위에 오면 다시 펼쳐짐
+let tbY = 0;
+document.addEventListener('scroll', e => { const el = e.target, tb = document.querySelector('.tabbar'); if (!tb || !el.classList?.contains('main')) return;
+  const y = el.scrollTop, d = y - tbY; if (Math.abs(d) < 8) return; tbY = y; tb.classList.toggle('mini', d > 0 && y > 60); }, true);
 const railNav = () => `<div class="rbrand"><img src="../icons/yj-ring.svg?v=2" alt="YJ"><span class="bm">${BRAND}</span></div><div class="rnav">${NAV.map(([k, t, i]) => `<button class="rn ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}${t}</button>`).join('')}</div><div class="rdiv"></div>`;
 const tabs = t => `<div class="tabs"><button class="${t === 'sub' ? 'on' : ''}" data-act="tab-sub">구독</button><button class="${t === 'pl' ? 'on' : ''}" data-act="tab-pl">재생목록</button></div>`;
 const railTabs = t => `<div class="rtabs"><button class="${t === 'sub' ? 'on' : ''}" data-act="tab-sub">구독</button><button class="${t === 'pl' ? 'on' : ''}" data-act="tab-pl">재생목록</button></div>`;
