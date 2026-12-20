@@ -156,6 +156,7 @@ button.sec{width:100%;text-align:left}
 .tabbar .tb{border-radius:26px;transition:background .25s,box-shadow .25s}
 .tabbar .tb.on{background:var(--glass-on);box-shadow:inset 0 1px .5px var(--glass-hl),inset 0 0 0 .5px var(--glass-edge)}
 .tabbar .ytcap{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),color-mix(in srgb,var(--bur) 78%,transparent);box-shadow:inset 0 1px .5px rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.25)}
+.tabbar.lens{-webkit-backdrop-filter:url(#lens) blur(4px) saturate(1.9) brightness(1.06);backdrop-filter:url(#lens) blur(4px) saturate(1.9) brightness(1.06)}
 .tabbar.mini{width:min(300px, calc(100% - 24px));padding:3px 6px}
 .tb span{transition:opacity .2s,max-height .28s;max-height:16px;overflow:hidden}
 .tabbar.mini .tb span{opacity:0;max-height:0}
@@ -355,7 +356,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-21b';
+const VER = '2026-12-21c';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1272,6 +1273,21 @@ const withCap = items => items.slice(0, 2).join('') + ytCap() + items.slice(2).j
 const noFb = () => view.name === 'deck' || view.name === 'organize' || !!(view.edit && tsel.size);
 const fbar = () => `<nav class="fbar">${withCap(NAV.map(([k, t, i]) => `<button class="fb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
 const tabbar = () => `<nav class="tabbar">${withCap(NAV.map(([k, t, i]) => `<button class="tb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
+// 굴절(Liquid Glass): 크롬 계열만 backdrop-filter에 SVG 변위 필터를 걸 수 있음. 사파리(아이폰의 모든 브라우저 포함)는 지원하지 않아 흐림만 씀
+const LENS = !/iPhone|iPad|iPod/.test(navigator.userAgent) && /Chrome\/|SamsungBrowser/.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#x)');
+const lensMap = (w, h, b = 18) => {   // 둥근 막대 가장자리(b px)에서 뒤 화면을 안쪽으로 끌어당겨 렌즈처럼 휘게 하는 변위 지도
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h), r = h / 2;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const cx = Math.min(Math.max(i + .5, r), w - r), dx = i + .5 - cx, dy = j + .5 - r, dist = Math.hypot(dx, dy), d = r - dist;   // d: 가장자리까지 거리
+    let vx = 0, vy = 0; if (d < b && dist > 0) { const k = Math.pow(1 - Math.max(d, 0) / b, 2); vx = -dx / dist * k; vy = -dy / dist * k; }
+    const o = (j * w + i) * 4; im.data[o] = 128 + vx * 127; im.data[o + 1] = 128 + vy * 127; im.data[o + 2] = 128; im.data[o + 3] = 255; }
+  x.putImageData(im, 0, 0); return c.toDataURL(); };
+function lensOn(el) {
+  if (!LENS || !el) return; const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight); if (!w || !h || el.dataset.lens === w + 'x' + h) return; el.dataset.lens = w + 'x' + h;
+  let svg = document.getElementById('lens-svg'); if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'lens-svg'; svg.setAttribute('width', 0); svg.setAttribute('height', 0); svg.style.position = 'absolute'; document.body.append(svg); }
+  svg.innerHTML = `<filter id="lens" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${lensMap(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="52" xChannelSelector="R" yChannelSelector="G"/></filter>`;
+  el.classList.add('lens'); }
+new ResizeObserver(() => lensOn(document.querySelector('.tabbar'))).observe(document.documentElement);
 // 떠 있는 탭 막대: 목록을 아래로 내리면 글자를 숨기고 작아지고, 위로 올리거나 맨 위에 오면 다시 펼쳐짐
 let tbY = 0;
 document.addEventListener('scroll', e => { const el = e.target, tb = document.querySelector('.tabbar'); if (!tb || !el.classList?.contains('main')) return;
@@ -1587,6 +1603,7 @@ function render() {
   const key = [view.name, view.id, view.wg, view.ps, view.filter, view.gid, view.ft, load('gtab', 'ch'), load('wkind', 'v')].join('|');
   const pos = SCR.map((q, i) => i && key !== lastKey ? [] : [...$app.querySelectorAll(q)].map(e => [e.scrollTop, e.scrollLeft]));
   $app.innerHTML = html + (fb ? fbar() : '');
+  const tbEl = $app.querySelector('.tabbar'); if (tbEl && LENS) { lensOn(tbEl); tbEl.addEventListener('transitionend', () => lensOn(tbEl)); }
   SCR.forEach((q, i) => [...$app.querySelectorAll(q)].forEach((e, k) => { const p = pos[i][k]; if (p && (p[0] || p[1])) { e.scrollTop = p[0]; e.scrollLeft = p[1]; } }));
   lastKey = key;
 }
