@@ -184,6 +184,9 @@ button.sec{width:100%;text-align:left}
 .newcta.play{margin-top:18px;margin-bottom:2px;gap:8px}
 .vsort{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none}
 .head .meta:has(.vsort){display:flex;align-items:center;gap:8px;padding-top:0;padding-bottom:12px}
+.meta .vsort + .vsort{margin-left:0}
+.head .meta .mt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta .vsort{flex:none}
 .meta .vsort{height:30px;padding:0 11px;font-size:13px;border-radius:15px;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold);white-space:nowrap}
 .vsort svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .bsep{width:1px;height:20px;background:var(--line);margin:0 4px;flex:none}
@@ -337,7 +340,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-20a';
+const VER = '2026-12-20b';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -429,14 +432,16 @@ const subOf = id => subs.find(s => s.id === id) || (extra[id] && { ...extra[id],
 const vidsOf = id => { const l = latest[id]; return l?.items || (l?.vid ? [{ vid: l.vid, title: l.title, thumb: l.thumb, t: l.t }] : []); };
 // 영상별 표시(data.watched): 양수 = 새 영상 목록에서 지운 시각(직접 지웠거나 눌러서 봄), 음수 = 되살린 시각(채널 기준선보다 우선)
 const DAY = 86400000, wOf = vid => data.watched[vid] || data.hist?.[vid] || 0;   // 다락에서 지운 표시가 먼저, 없으면 유튜브 시청 기록
-const isNewV = (ch, v) => { const w = wOf(v.vid); return w < 0 || (!w && v.t > (data.seen[ch] ?? data.since) && v.t > Date.now() - 90 * DAY); };
+const KEEPS = [30, 60, 90, 180];   // 새 영상 보관 기간(일). 브라우저 저장 공간(약 5MB) 때문에 180일까지
+const keepDays = () => KEEPS.includes(data?.sort?.keep) ? data.sort.keep : 90;
+const isNewV = (ch, v) => { const w = wOf(v.vid); return w < 0 || (!w && v.t > (data.seen[ch] ?? data.since) && v.t > Date.now() - keepDays() * DAY); };
 const dismiss = l => { const n = Date.now(); l.forEach(v => { data.watched[v.vid] = n; data.del[v.vid] = n; }); };
 const revive = l => { const n = -Date.now(); l.forEach(v => data.watched[v.vid] = n); };
 const seenCh = id => { const n = Date.now(); vidsOf(id).forEach(v => { if (isNewV(id, v)) data.del[v.vid] = n; }); data.seen[id] = n; vidsOf(id).forEach(v => { if (wOf(v.vid) < 0) data.watched[v.vid] = n; }); };   // 채널을 통째로 본 것으로: 되살려 둔 영상도 함께
 // 지운 기록 줄이기: 채널마다 가장 오래된 새 영상부터 이어서 지워진(또는 90일 지난) 영상까지 채널 기준 시각을 당기고, 그 기록은 뺌
 // 보이는 결과는 똑같고 파일만 작아짐. 기준 시각까지 빈틈없이 받아 둔 채널만 함 (덜 받은 영상을 본 것으로 만들지 않게)
 function compact(d) {
-  const old = Date.now() - 90 * DAY;
+  const old = Date.now() - 180 * DAY;   // 보관 기간을 나중에 늘려도 되살아나도록 가장 긴 기간 기준
   for (const id in latest) {
     const items = latest[id]?.items; if (!items?.length) continue;
     const b0 = d.seen[id] ?? d.since; let b = b0;
@@ -750,7 +755,10 @@ async function latestOf(id) {
     const need = items.filter(v => !v.d).map(v => v.vid);
     if (need.length) { const dv = await api('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&maxResults=50&id=' + need.slice(0, 50).join(',')).catch(e => { if (e === 'auth') throw e; return null; });
       (dv?.items || []).forEach(x => { const d = isoSec(x.contentDetails?.duration); items.filter(v => v.vid === x.id).forEach(v => v.d = d); }); }
-    items.sort((a, b) => b.t - a.t);
+    // 최근 몇 개만 받으므로, 전에 받아 둔 영상은 보관 기간까지 남겨 둠 (자주 올리는 채널에서 안 본 영상이 밀려 사라지지 않게)
+    const keepT = Date.now() - keepDays() * DAY, got = new Set(items.map(v => v.vid));
+    (latest[id]?.items || []).forEach(v => { if (v.t > keepT && !got.has(v.vid)) items.push(v); });
+    items.sort((a, b) => b.t - a.t); items.length = Math.min(items.length, 200);
     const f = items[0];
     return f ? { t: f.t, title: f.title, vid: f.vid, thumb: f.thumb, items, at: Date.now() } : { t: 0, items: [], at: Date.now() };
   } catch (e) {
@@ -1025,6 +1033,7 @@ const ofKind = (l, k) => l.filter(v => k === 's' ? isShort(v) : !isShort(v));
 const feedKind = () => view.ft === 'short' ? 's' : 'v';
 const vOld = () => data.sort.vids === 'old';   // 새 영상 정렬: 최신순(기본) / 오래된 순. 차례대로 보기는 화면 순서 그대로 틂
 const ord = l => vOld() ? [...l].sort((a, b) => a.t - b.t) : l;
+const vkeepBtn = () => `<button class="vsort" data-act="vkeep">${keepDays()}일 보관</button>`;
 const vsortBtn = cls => `<button class="${cls} vsort" data-act="vsort"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg>${vOld() ? '오래된 순' : '최신순'}</button>`;
 const feedCur = () => view.ft === 'gone' ? feedGone() : ofKind(feedNew(), feedKind());
 const wKind = () => load('wkind', 'v');   // PC·태블릿 그룹 화면에서 고른 종류
@@ -1346,7 +1355,7 @@ function feedall() {
     return `<div class="fsec"><h2>${x.name}</h2><span class="n">${x.list.length}</span><button class="fall" data-fsec="${i}">${x.list.length}개 ${gone ? '되살리기' : '지우기'}</button></div>${show.map(fRow).join('')}`; }).join('');
   const segOn = 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700';
   return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><h1>새 영상</h1>${!gone && nNew ? '<button class="pill" data-act="fdelall">모두 지우기</button>' : ''}</div>
-    <div class="meta">${gone ? '봤거나 지운 영상 · 최근 30일' : '지워도 유튜브에는 그대로 남습니다' + vsortBtn('')}</div>
+    <div class="meta">${gone ? '봤거나 지운 영상 · 최근 30일' : vkeepBtn() + vsortBtn('')}</div>
     <div class="seg" style="padding:0 0 14px"><button class="pill" data-ft="new" style="${!gone && view.ft !== 'short' ? segOn : ''}">영상${nV ? ' ' + nV : ''}</button><button class="pill" data-ft="short" style="${view.ft === 'short' ? segOn : ''}">쇼츠${nS ? ' ' + nS : ''}</button><button class="pill" data-ft="gone" style="${gone ? segOn : ''}">지운 영상${nG ? ' ' + nG : ''}</button></div></div>
   <div class="main">${!gone && nNew > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>위에서부터 ${nNew > SEQ ? SEQ + '개 ' : ''}차례대로 보기</span></button>` : ''}${body || `<div class="center"><span class="vs">${gone ? '최근 30일 안에 지운 영상이 없습니다' : '새 영상을 모두 확인했습니다'}</span></div>`}
     ${all.length > lim ? `<button class="add" data-act="fmore" style="border-style:solid">더 보기 · 남은 ${all.length - lim}개</button>` : ''}</div>`;
@@ -1390,7 +1399,7 @@ function groupView() {
     ? (nk > 1 ? `<button class="newcta play" data-act="playall"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><span>새 ${gk === 's' ? '쇼츠' : '영상'} ${Math.min(nk, SEQ)}개 차례대로 보기</span></button>` : '') + weekFeed(list, vRow, '<div class="sec"><h2>이전</h2><span class="vs">이번 주에 안 올린 채널</span></div>', `<div class="center"><span class="vs">새 ${gk === 's' ? '쇼츠가' : '영상이'} 없습니다</span></div>`, gk)
     : (list.length ? list.map(s => chRow(s)).join('') : '<div class="center"><span class="vs">채널이 없습니다</span></div>') + '<button class="add" data-act="organize-g">채널 분류</button>';
   return `<div class="head"><div class="row"><button class="ib back" data-act="back" aria-label="뒤로">${ic.back}</button><span style="flex:1"></span>${(gt === 'ch' ? n : nk) ? `<button class="pill" data-act="allseen">${gt === 'ch' ? '' : gk === 's' ? '쇼츠 ' : '영상 '}모두 봤음</button>` : ''}<button class="ib" data-act="gmenu" aria-label="메뉴">${ic.more}</button></div>
-    <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}${gt === 'ch' ? '' : vsortBtn('')}</div>
+    <div class="row"><h1>${esc(g.name)}</h1>${gt === 'ch' ? `<button class="pill" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div><div class="meta"><span class="mt">채널 ${list.length}개${n ? ' · 새 영상 ' + n + '개' : ''}</span>${gt === 'ch' ? '' : vkeepBtn() + vsortBtn('')}</div>
     <div class="seg" style="padding:0 0 14px">${seg}</div></div>
   <div class="main">${body}</div>`;
 }
@@ -1531,7 +1540,7 @@ function wide() {
     <div class="col"><div class="top"><h2>${esc(title)}</h2><div class="ctop"><span class="vs">채널 ${list.length}개</span>${g ? `<button class="rsort" data-act="csort">${label(chSorts, data.sort.channels)}</button>` : ''}</div></div>
       <div class="list">${list.map(s => chRow(s, view.wc === s.id ? 'aria-current="true"' : '', false, true)).join('')}</div></div>
     <div class="feed"><div class="bar">
-      ${['v', 's'].map(k => `<button class="pill${wKind() === k ? ' p' : ''}" data-wk="${k}">${k === 's' ? '쇼츠' : '영상'}</button>`).join('')}${vsortBtn('pill')}<span class="bsep"></span>
+      ${['v', 's'].map(k => `<button class="pill${wKind() === k ? ' p' : ''}" data-wk="${k}">${k === 's' ? '쇼츠' : '영상'}</button>`).join('')}${vsortBtn('pill')}<button class="pill" data-act="vkeep">${keepDays()}일 보관</button><span class="bsep"></span>
       ${wc ? `<button class="pill p" data-act="wcclear">${esc(wc.title)} · 전체 채널 보기</button>` : ''}${g ? `<button class="pill" data-act="gmenu">그룹 설정</button>` : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length > 1 ? '<button class="pill" data-act="playall">차례대로 보기</button>' : ''}${ofKind(feedOf(wc ? [wc] : list).filter(v => isNewV(v.ch, v)), wKind()).length ? `<button class="pill" data-act="allseen">${wKind() === 's' ? '쇼츠' : '영상'} 모두 봤음</button>` : ''}
       <span style="flex:1"></span><button class="pill p" data-act="organize-w">채널 분류</button></div>
       <div class="grid">${wc ? (ofKind(feedOf([wc]), wKind()).map(v => vCard(v)).join('') || `<div class="vs">불러온 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`) : weekFeed(list, vCard, '', `<div class="vs">새 ${wKind() === 's' ? '쇼츠가' : '영상이'} 없습니다</div>`, wKind())}</div></div>
@@ -1610,6 +1619,7 @@ $app.addEventListener('click', e => {
     case 'backg': go({ name: 'group', id: view.gid }); break;
     case 'gsort': choose('그룹 정렬', groupSorts, data.sort.groups, v => { data.sort.groups = v; save(); render(); }); break;
     case 'psort': choose('재생목록 정렬', plSorts, plSortKey(), v => { data.sort.pls = v; save(); render(); }); break;
+    case 'vkeep': choose('올라온 지 며칠까지 새 영상으로 둘까요', KEEPS.map(k => [k, `${k}일`]), keepDays(), k => { data.sort.keep = +k; save(); render(); }); break;
     case 'vsort': data.sort.vids = vOld() ? 'new' : 'old'; save(); render(); break;
     case 'csort': choose('채널 정렬', chSorts, data.sort.channels, v => { data.sort.channels = v; save(); render(); }); break;
     case 'reorder': go({ name: 'reorder', from: view.name }); break;
