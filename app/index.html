@@ -151,12 +151,16 @@ button.sec{width:100%;text-align:left}
 :root{--glass:rgba(38,24,24,.34);--glass-hl:rgba(255,255,255,.30);--glass-edge:rgba(255,255,255,.16);--glass-on:rgba(255,255,255,.10)}
 @media (prefers-color-scheme: light){:root:not([data-theme=dark]){--glass:rgba(255,255,255,.42);--glass-hl:rgba(255,255,255,.95);--glass-edge:rgba(255,255,255,.7);--glass-on:rgba(255,255,255,.55)}}
 :root[data-theme=light]{--glass:rgba(255,255,255,.42);--glass-hl:rgba(255,255,255,.95);--glass-edge:rgba(255,255,255,.7);--glass-on:rgba(255,255,255,.55)}
-.tabbar{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 55%),var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.9) brightness(1.06);backdrop-filter:blur(16px) saturate(1.9) brightness(1.06);border:.5px solid var(--glass-edge);box-shadow:inset 0 1px .5px var(--glass-hl),inset 0 -1px 1px rgba(255,255,255,.05),inset 1px 0 1px rgba(255,255,255,.04),0 12px 32px rgba(0,0,0,.30),0 2px 6px rgba(0,0,0,.18);isolation:isolate}
+.tabbar{background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 55%),var(--glass);-webkit-backdrop-filter:blur(16px) saturate(1.9) brightness(1.06);backdrop-filter:blur(16px) saturate(1.9) brightness(1.06);border:.5px solid var(--glass-edge);box-shadow:inset 1.5px 1.5px 1px -1px var(--glass-hl),inset -1px -1px 1px -1px color-mix(in srgb,var(--glass-hl) 55%,transparent),inset 0 0 22px 3px rgba(255,255,255,.05),0 12px 32px rgba(0,0,0,.30),0 2px 6px rgba(0,0,0,.18);isolation:isolate}
 .tabbar::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;background:radial-gradient(120% 140% at 18% -30%,rgba(255,255,255,.22),transparent 55%),radial-gradient(90% 120% at 100% 130%,rgba(228,196,126,.10),transparent 60%)}
 .tabbar .tb{border-radius:26px;transition:background .25s,box-shadow .25s}
-.tabbar .tb.on{background:var(--glass-on);box-shadow:inset 0 1px .5px var(--glass-hl),inset 0 0 0 .5px var(--glass-edge)}
+.tabbar .tb{position:relative;z-index:1}
+.tbsel{position:absolute;z-index:0;top:5px;bottom:5px;left:0;width:0;border-radius:26px;background:var(--glass-on);box-shadow:inset 1px 1px 1px -.5px var(--glass-hl),inset 0 0 0 .5px var(--glass-edge);transition:transform .42s cubic-bezier(.3,1.35,.5,1),width .42s cubic-bezier(.3,1.35,.5,1),opacity .2s;pointer-events:none}
+.tabbar.press .tbsel{transform:var(--selx) scale(1.12,1.1)}
+.tabbar.mini .tbsel{top:3px;bottom:3px}
 .tabbar .ytcap{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%),color-mix(in srgb,var(--bur) 78%,transparent);box-shadow:inset 0 1px .5px rgba(255,255,255,.35),0 2px 8px rgba(0,0,0,.25)}
 .tabbar.lens{-webkit-backdrop-filter:url(#lens) blur(4px) saturate(1.9) brightness(1.06);backdrop-filter:url(#lens) blur(4px) saturate(1.9) brightness(1.06)}
+.app.tbar::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(max(12px, env(safe-area-inset-bottom)) + 96px);pointer-events:none;z-index:19;background:linear-gradient(to bottom,transparent,color-mix(in srgb,var(--bg) 72%,transparent) 70%)}
 .tabbar.mini{width:min(300px, calc(100% - 24px));padding:3px 6px}
 .tb span{transition:opacity .2s,max-height .28s;max-height:16px;overflow:hidden}
 .tabbar.mini .tb span{opacity:0;max-height:0}
@@ -356,7 +360,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-21c';
+const VER = '2026-12-23a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1272,7 +1276,14 @@ const ytCap = () => `<span class="ytcap" ${ytOk() ? '' : 'style="visibility:hidd
 const withCap = items => items.slice(0, 2).join('') + ytCap() + items.slice(2).join('');
 const noFb = () => view.name === 'deck' || view.name === 'organize' || !!(view.edit && tsel.size);
 const fbar = () => `<nav class="fbar">${withCap(NAV.map(([k, t, i]) => `<button class="fb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
-const tabbar = () => `<nav class="tabbar">${withCap(NAV.map(([k, t, i]) => `<button class="tb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}</nav>`;
+const tabbar = () => `<nav class="tabbar">${withCap(NAV.map(([k, t, i]) => `<button class="tb ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}<span>${t}</span></button>`))}<i class="tbsel"></i></nav>`;
+let selX = null;   // 고른 탭 유리 방울: 이전 자리에서 새 자리로 미끄러져 옮겨 감
+function placeSel(tb, anim) { const sel = tb?.querySelector('.tbsel'), on = tb?.querySelector('.tb.on'); if (!sel) return; if (!on) { sel.style.opacity = 0; return; }
+  const x = on.offsetLeft, w = on.offsetWidth;
+  if (anim && selX) { sel.style.transition = 'none'; sel.style.setProperty('--selx', `translateX(${selX[0]}px)`); sel.style.transform = `translateX(${selX[0]}px)`; sel.style.width = selX[1] + 'px'; sel.offsetWidth; sel.style.transition = ''; }
+  sel.style.opacity = 1; sel.style.setProperty('--selx', `translateX(${x}px)`); sel.style.transform = `translateX(${x}px)`; sel.style.width = w + 'px'; selX = [x, w]; }
+document.addEventListener('pointerdown', e => { const tb = e.target.closest?.('.tabbar'); if (tb && e.target.closest('.tb')) tb.classList.add('press'); }, true);
+['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => document.querySelector('.tabbar.press')?.classList.remove('press'), true));
 // 굴절(Liquid Glass): 크롬 계열만 backdrop-filter에 SVG 변위 필터를 걸 수 있음. 사파리(아이폰의 모든 브라우저 포함)는 지원하지 않아 흐림만 씀
 const LENS = !/iPhone|iPad|iPod/.test(navigator.userAgent) && /Chrome\/|SamsungBrowser/.test(navigator.userAgent) && CSS.supports('backdrop-filter', 'url(#x)');
 const lensMap = (w, h, b = 18) => {   // 둥근 막대 가장자리(b px)에서 뒤 화면을 안쪽으로 끌어당겨 렌즈처럼 휘게 하는 변위 지도
@@ -1291,7 +1302,7 @@ new ResizeObserver(() => lensOn(document.querySelector('.tabbar'))).observe(docu
 // 떠 있는 탭 막대: 목록을 아래로 내리면 글자를 숨기고 작아지고, 위로 올리거나 맨 위에 오면 다시 펼쳐짐
 let tbY = 0;
 document.addEventListener('scroll', e => { const el = e.target, tb = document.querySelector('.tabbar'); if (!tb || !el.classList?.contains('main')) return;
-  const y = el.scrollTop, d = y - tbY; if (Math.abs(d) < 8) return; tbY = y; tb.classList.toggle('mini', d > 0 && y > 60); }, true);
+  const y = el.scrollTop, d = y - tbY; if (Math.abs(d) < 8) return; tbY = y; tb.classList.toggle('mini', d > 0 && y > 60); setTimeout(() => placeSel(tb), 300); }, true);
 const railNav = () => `<div class="rbrand"><img src="../icons/yj-ring.svg?v=2" alt="YJ"><span class="bm">${BRAND}</span></div><div class="rnav">${NAV.map(([k, t, i]) => `<button class="rn ${topOf(view.name) === k ? 'on' : ''}" data-act="${k}">${ic[i]}${t}</button>`).join('')}</div><div class="rdiv"></div>`;
 const tabs = t => `<div class="tabs"><button class="${t === 'sub' ? 'on' : ''}" data-act="tab-sub">구독</button><button class="${t === 'pl' ? 'on' : ''}" data-act="tab-pl">재생목록</button></div>`;
 const railTabs = t => `<div class="rtabs"><button class="${t === 'sub' ? 'on' : ''}" data-act="tab-sub">구독</button><button class="${t === 'pl' ? 'on' : ''}" data-act="tab-pl">재생목록</button></div>`;
@@ -1603,7 +1614,7 @@ function render() {
   const key = [view.name, view.id, view.wg, view.ps, view.filter, view.gid, view.ft, load('gtab', 'ch'), load('wkind', 'v')].join('|');
   const pos = SCR.map((q, i) => i && key !== lastKey ? [] : [...$app.querySelectorAll(q)].map(e => [e.scrollTop, e.scrollLeft]));
   $app.innerHTML = html + (fb ? fbar() : '');
-  const tbEl = $app.querySelector('.tabbar'); if (tbEl && LENS) { lensOn(tbEl); tbEl.addEventListener('transitionend', () => lensOn(tbEl)); }
+  const tbEl = $app.querySelector('.tabbar'); if (tbEl) { placeSel(tbEl, 1); tbEl.addEventListener('transitionend', e => { if (e.target !== tbEl) return; placeSel(tbEl); lensOn(tbEl); }); } if (tbEl && LENS) lensOn(tbEl);
   SCR.forEach((q, i) => [...$app.querySelectorAll(q)].forEach((e, k) => { const p = pos[i][k]; if (p && (p[0] || p[1])) { e.scrollTop = p[0]; e.scrollLeft = p[1]; } }));
   lastKey = key;
 }
