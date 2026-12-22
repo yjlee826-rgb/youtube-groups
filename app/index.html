@@ -360,7 +360,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-23a';
+const VER = '2026-12-23b';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1298,7 +1298,7 @@ function lensOn(el) {
   let svg = document.getElementById('lens-svg'); if (!svg) { svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.id = 'lens-svg'; svg.setAttribute('width', 0); svg.setAttribute('height', 0); svg.style.position = 'absolute'; document.body.append(svg); }
   svg.innerHTML = `<filter id="lens" x="0" y="0" width="${w}" height="${h}" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feImage href="${lensMap(w, h)}" x="0" y="0" width="${w}" height="${h}" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="52" xChannelSelector="R" yChannelSelector="G"/></filter>`;
   el.classList.add('lens'); }
-new ResizeObserver(() => lensOn(document.querySelector('.tabbar'))).observe(document.documentElement);
+new ResizeObserver(() => { const tb = document.querySelector('.tabbar'); placeSel(tb); lensOn(tb); }).observe(document.documentElement);   // 폴드를 접고 펼 때처럼 화면 폭이 바뀌면 유리 방울 자리도 다시 잡음
 // 떠 있는 탭 막대: 목록을 아래로 내리면 글자를 숨기고 작아지고, 위로 올리거나 맨 위에 오면 다시 펼쳐짐
 let tbY = 0;
 document.addEventListener('scroll', e => { const el = e.target, tb = document.querySelector('.tabbar'); if (!tb || !el.classList?.contains('main')) return;
