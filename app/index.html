@@ -190,6 +190,8 @@ button.sec{width:100%;text-align:left}
 /* 시작 화면: 새 영상을 다 확인할 때까지 가려 두었다가 한 번에 보여 줌 */
 #splash{position:fixed;inset:0;z-index:60;background:var(--bur);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:opacity .25s}
 #splash.off{opacity:0;pointer-events:none}
+#loadbar{position:fixed;z-index:55;left:0;right:0;top:0;height:2.5px;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);opacity:0;transition:transform .3s ease,opacity .5s ease .2s;pointer-events:none}
+#newpill{position:fixed;z-index:40;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 10px);height:36px;padding:0 16px;border-radius:18px;background:var(--gold);color:#3a1a10;font-weight:700;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
 #splash img{width:84px;height:84px;margin-bottom:16px}
 #splash .bm{color:var(--gold);opacity:.85;font-size:15px}
 #splash .wm{color:var(--gold);font-size:52px;line-height:1.15}
@@ -360,7 +362,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-23b';
+const VER = '2026-12-25a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -662,6 +664,7 @@ function save(lvl = 2) {
 }
 // 채널을 누르면 곧바로 유튜브 앱으로 넘어가므로, 화면이 가려지는 순간 남은 변경을 바로 올림
 function flush() {
+  applyPend();
   if (!dirty || !fileId || !token || Date.now() > tokenExp || Date.now() - syncedAt > 600000) return;
   clearTimeout(saving); compact(data); keep('data', data);
   fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, { method: 'PATCH', keepalive: true, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).catch(() => {});
@@ -758,26 +761,29 @@ async function latestOf(id) {
   // UU = 채널의 모든 업로드 (일반 영상·쇼츠·라이브 다시보기). 예정된 프리미어는 뺌
   // 10개를 받고, 10개가 모두 최근 7일 안이면 다음 쪽을 더 받음 (최대 50개)
   try {
-    let items = [], page = '';
+    const prev = pend[id] || latest[id], was = new Map((prev?.items || []).map(v => [v.vid, v]));
+    let items = [], page = '', shP = null;
     do {
       const d = await api(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&maxResults=${page ? 20 : 10}&playlistId=UU${id.slice(2)}` + (page ? '&pageToken=' + page : ''));
       items = items.concat((d.items || []).filter(i => i.contentDetails.videoPublishedAt && Date.parse(i.contentDetails.videoPublishedAt) <= Date.now())
         .map(i => ({ vid: i.contentDetails.videoId, title: i.snippet.title, thumb: i.snippet.thumbnails?.medium?.url || i.snippet.thumbnails?.default?.url || '', t: Date.parse(i.contentDetails.videoPublishedAt) })));
+      // 새 영상이 없는 채널은 이 요청 하나로 끝냄. 새 영상이 있으면 쇼츠 목록(UUSH)을 다음 쪽과 동시에 받기 시작
+      if (!shP && items.some(v => !was.has(v.vid))) shP = api(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=UUSH${id.slice(2)}`).catch(e => { if (e === 'auth') throw e; return null; });
       page = d.nextPageToken && items.length < 50 && items.every(v => v.t >= Date.now() - WEEK) ? d.nextPageToken : '';
     } while (page);
-    // 쇼츠만 든 숨은 재생목록(UUSH)에서 최근 50개를 받아 표시. 못 받으면(쇼츠 없는 채널 등) 모두 일반 영상으로 봄
-    const sh = await api(`https://www.googleapis.com/youtube/v3/playlistItems?part=contentDetails&maxResults=50&playlistId=UUSH${id.slice(2)}`).catch(e => { if (e === 'auth') throw e; return null; });
+    // 쇼츠만 든 숨은 재생목록(UUSH)에서 최근 50개를 받아 표시. 못 받으면(쇼츠 없는 채널 등) 모두 일반 영상으로 봄. 전에 받은 영상은 전에 매긴 표시를 그대로 씀
+    const sh = shP ? await shP : null;
     const ss = new Set((sh?.items || []).map(i => i.contentDetails.videoId));
-    items.forEach(v => { if (ss.has(v.vid)) v.s = 1; });
+    items.forEach(v => { if (sh ? ss.has(v.vid) : was.get(v.vid)?.s) v.s = 1; });
     // 영상 길이: 예전에 받아 둔 것은 다시 쓰고, 새로 올라온 영상만 videos로 받음 (50개당 1회)
-    const old = new Map((latest[id]?.items || []).map(v => [v.vid, v.d]));
+    const old = new Map((prev?.items || []).map(v => [v.vid, v.d]));
     items.forEach(v => { if (old.get(v.vid)) v.d = old.get(v.vid); });
     const need = items.filter(v => !v.d).map(v => v.vid);
     if (need.length) { const dv = await api('https://www.googleapis.com/youtube/v3/videos?part=contentDetails&maxResults=50&id=' + need.slice(0, 50).join(',')).catch(e => { if (e === 'auth') throw e; return null; });
       (dv?.items || []).forEach(x => { const d = isoSec(x.contentDetails?.duration); items.filter(v => v.vid === x.id).forEach(v => v.d = d); }); }
     // 최근 몇 개만 받으므로, 전에 받아 둔 영상은 보관 기간까지 남겨 둠 (자주 올리는 채널에서 안 본 영상이 밀려 사라지지 않게)
     const keepT = Date.now() - keepDays() * DAY, got = new Set(items.map(v => v.vid));
-    (latest[id]?.items || []).forEach(v => { if (v.t > keepT && !got.has(v.vid)) items.push(v); });
+    (prev?.items || []).forEach(v => { if (v.t > keepT && !got.has(v.vid)) items.push(v); });
     items.sort((a, b) => b.t - a.t); items.length = Math.min(items.length, 200);
     const f = items[0];
     return f ? { t: f.t, title: f.title, vid: f.vid, thumb: f.thumb, items, at: Date.now() } : { t: 0, items: [], at: Date.now() };
@@ -787,17 +793,32 @@ async function latestOf(id) {
     return e === 404 ? { t: 0, items: [], at: Date.now() } : null;   // 네트워크·한도 오류면 예전 값을 그대로 둠
   }
 }
-const isStale = s => !latest[s.id] || !latest[s.id].items || Date.now() - latest[s.id].at > 15 * 60000;
+// 받은 결과는 바로 끼우지 않고 쥐고 있음(pend): 화면을 보고 있는 동안 목록이 저절로 바뀌지 않게. 반영은 applyPend에서
+let pend = {}, touchAt = 0, loadAt = 0;
+const lat = id => pend[id] || latest[id];
+const isStale = s => !lat(s.id) || !lat(s.id).items || Date.now() - lat(s.id).at > 15 * 60000;
+function applyPend() { if (!Object.keys(pend).length) return false; Object.assign(latest, pend); pend = {}; keep('latest', latest); document.getElementById('newpill')?.remove(); return true; }
+function pendNew() { let n = 0; for (const id in pend) { const have = new Set((latest[id]?.items || []).map(v => v.vid)); n += (pend[id].items || []).filter(v => !have.has(v.vid) && isNewV(id, v)).length; } return n; }
+// 확인이 끝났을 때: 그사이 화면을 건드리지 않았으면 조용히 한 번 바꾸고, 건드렸으면 목록은 그대로 두고 '새 영상 N개' 알약만 띄움
+function settle() {
+  if (!Object.keys(pend).length) return;
+  if (touchAt < loadAt || !pendNew() || document.querySelector('.dlg')) { const quiet = touchAt >= loadAt || !!document.querySelector('.dlg'); applyPend(); if (!quiet) render(); return; }
+  let b = document.getElementById('newpill'); if (!b) { b = document.createElement('button'); b.id = 'newpill'; document.body.append(b); b.onclick = () => { applyPend(); render(); document.querySelectorAll('.main, .feed').forEach(e => e.scrollTo({ top: 0, behavior: 'smooth' })); }; }
+  b.textContent = `새 영상 ${pendNew()}개`; }
+['pointerdown', 'wheel', 'keydown'].forEach(t => document.addEventListener(t, e => { if (!e.target.closest?.('#newpill')) touchAt = Date.now(); }, { capture: true, passive: true }));
+const $bar = () => document.getElementById('loadbar') || document.body.appendChild(Object.assign(document.createElement('i'), { id: 'loadbar' }));
+function barShow() { const b = $bar(); if (prog.total && prog.n < prog.total) { b.style.opacity = 1; b.style.transform = `scaleX(${Math.max(prog.n / prog.total, .04)})`; } else { b.style.transform = 'scaleX(1)'; b.style.opacity = 0; } }
 async function loadLatest(force) {
   if (Date.now() - quotaHit < 600000) return;
   const stale = known().filter(s => force || isStale(s));
   if (!stale.length) return;
   // 받는 도중에는 화면의 목록을 건드리지 않음: 다 받은 뒤 한 번에 바꿔 끼워서, 목록이 계속 바뀌어 보이지 않게
   const next = {}; let i = 0;
-  prog.total += stale.length; gateShow();
-  const worker = async () => { while (i < stale.length && Date.now() - quotaHit >= 600000) { const s0 = stale[i++], r = await latestOf(s0.id); if (r) next[s0.id] = r; prog.n++; gateShow(); } };
+  if (prog.n >= prog.total) { prog = { n: 0, total: 0 }; loadAt = Date.now(); }
+  prog.total += stale.length; gateShow(); barShow();
+  const worker = async () => { while (i < stale.length && Date.now() - quotaHit >= 600000) { const s0 = stale[i++], r = await latestOf(s0.id); if (r) next[s0.id] = r; prog.n++; gateShow(); barShow(); } };
   try { await Promise.all(Array.from({ length: Math.min(24, stale.length) }, worker)); }
-  finally { Object.assign(latest, next); keep('latest', latest); }
+  finally { Object.assign(pend, next); if (gated) applyPend(); barShow(); }   // 가림막 뒤(첫 실행)에서는 바로 반영
 }
 
 /* ---------- 가져오기 (주소 #import=…, 저장소에는 데이터 없음) ---------- */
@@ -834,7 +855,7 @@ function needAuth() { authNeeded = true; if (!data) view = { name: 'auth' }; ren
 async function start() {
   const t = load('tok', null);
   if (t && t.scope === SCOPES && Date.now() < t.tokenExp) { token = t.token; tokenExp = t.tokenExp; }
-  if (data) render(); else { view = { name: 'loading' }; render(); }
+  if (data) { render(); if (Object.keys(latest).length) gateOff(); } else { view = { name: 'loading' }; render(); }   // 저장해 둔 목록이 있으면 가림막 없이 바로 보여 주고, 확인은 뒤에서
   if (!token) { try { await silent(); } catch { return needAuth(); } }
   await sync();
 }
@@ -845,7 +866,7 @@ async function sync(full = true) {
   try {
     // 이미 아는 채널의 새 영상 확인을 드라이브·구독 목록과 동시에 시작 (기다리는 시간을 줄임)
     let authErr = false;
-    const early = data && subs.length ? loadLatest(false).catch(e => { if (e === 'auth') authErr = true; }) : null;
+    const early = data && subs.length ? loadLatest(false).then(() => { if (!gated) settle(); }).catch(e => { if (e === 'auth') authErr = true; }) : null;   // 새 영상 확인이 끝나면 구독 목록을 기다리지 않고 바로 반영
     const remote = await driveLoad();
     if (remote) { if (!data) data = remote; else if (remote.updated !== data.updated) merge(remote); base = remote.updated || 0; keep('base', base); }
     if (!data) data = { v: 1, updated: 0 };
@@ -859,7 +880,8 @@ async function sync(full = true) {
     await early; if (authErr) throw 'auth';
     await loadLatest(false);   // 새로 구독한 채널처럼 아직 못 받은 것만
     await plsP;
-    render(); takeShare();   // 화면은 다 끝난 뒤 한 번만 바꿈
+    if (gated) { applyPend(); render(); } else { settle(); if (touchAt < loadAt) render(); }
+    takeShare();
   } catch (e) { if (e === 'auth') needAuth(); else { toast('불러오기 실패'); render(); } }
   syncing = false; gateOff(); histSync().catch(() => {});
   if (seqBoot) { seqBoot = false; if (seqAsk && Date.now() - seqAsk.at >= 30000) seqDlg(); }   // 유튜브에 가 있는 사이 앱이 닫혔다가 다시 켜진 경우
@@ -870,10 +892,9 @@ document.addEventListener('visibilitychange', () => {
   if (!data) return;
   seqBack();
   if (view.name === 'plv') { stale(view.id); refreshPlv(0); } else if (view.name === 'pl') refreshPls();
-  if (view.name === 'home' && !document.querySelector('.dlg') && known().some(isStale)) gateOn();
   if (Date.now() - fullAt > 300000) sync(true);
   else if (Date.now() - syncedAt > 60000) sync(false);
-  else { if (dirty) driveSave().catch(() => {}); loadLatest(false).then(render).catch(e => e === 'auth' && needAuth()).finally(gateOff); }
+  else { if (dirty) driveSave().catch(() => {}); loadLatest(false).then(settle).catch(e => e === 'auth' && needAuth()).finally(gateOff); }
 });
 
 /* ---------- 동작 ---------- */
@@ -1225,7 +1246,7 @@ const TOP = ['home', 'subs', 'pl', 'more'];
 const isWide = () => matchMedia('(min-width:900px)').matches;
 let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => data && render(), 200); });
 const back = () => go({ name: view.from || 'subs', wg: view.wg, ps: view.ps });
-function go(v) { view = v; sel.clear(); render(); document.querySelector('.main, .feed')?.scrollTo(0, 0); }
+function go(v) { applyPend(); view = v; sel.clear(); render(); document.querySelector('.main, .feed')?.scrollTo(0, 0); }
 function ask(title, value, ok) {
   const d = document.createElement('div'); d.className = 'dlg top';
   d.innerHTML = `<div class="box"><b style="font-size:17px">${esc(title)}</b><input value="${esc(value)}" maxlength="30"><div class="btns"><button class="btn s">취소</button><button class="btn p">확인</button></div></div>`;
