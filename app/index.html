@@ -227,6 +227,10 @@ button.sec{width:100%;text-align:left}
 .gchip::before{content:'';position:absolute;inset:-8px -6px}
 .gchip svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .gchip.none{border-color:var(--line);color:var(--sub)}
+.ubtn{display:none}   /* 채널 분류: 마우스를 쓰는 기기에서 줄에 올렸을 때만 보이는 구독 해제 */
+@media (hover:hover) and (pointer:fine){.ubtn{display:flex;align-items:center;flex:none;height:32px;padding:0 12px;border-radius:16px;border:1px solid color-mix(in srgb,#E0362A 55%,transparent);color:color-mix(in srgb,#E0362A 68%,var(--ink));font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .12s}
+.orow:hover .ubtn,.orow:focus-visible .ubtn{opacity:1;pointer-events:auto}
+.ubtn:hover{background:#C0392B;color:#fff}}
 .obar{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;background:var(--card);border-top:1px solid var(--line);padding:12px 18px calc(env(safe-area-inset-bottom) + 12px);margin-top:12px}
 .obar b{flex:1;font-size:15px}
 .obar .btn{flex:none;height:46px;padding:0 22px}
@@ -362,7 +366,7 @@ button.sec{width:100%;text-align:left}
 <div id="splash"><img src="../icons/yj-ring.svg?v=2" alt=""><span class="bm">House of YJ</span><b class="wm">다락</b><i class="sbar"><u></u></i><em id="sptxt">불러오는 중</em></div>
 <script>
 {
-const VER = '2026-12-25a';
+const VER = '2026-12-26a';
 const APP_NAME = '다락';
 const BRAND = 'House of YJ';
 const WM = { A: ['EBS훈민정음', '판본체', '.03em'], B: ['송명', '옛 활자 명조', '0'], C: ['나눔손글씨 붓', '붓글씨', '0'], D: ['연성', '굵은 붓 획', '0'], E: ['산하엽', '붓 맛 바탕', '0'], F: ['능소화', '가는 고전 바탕', '0'] };
@@ -1482,7 +1486,7 @@ function organize() {
   const segs = [['un', `그룹 없음 ${un.length}`], ['all', `전체 ${known().length}`]];
   if (gid) segs.splice(1, 0, ['in', '이 그룹']);
   const row = s => { const gn = groupsOf(s.id);
-    return `<button class="item orow ${sel.has(s.id) ? 'on' : ''} ${s.off ? 'off' : ''}" data-sel="${s.id}"><span class="chk">${ic.chk}</span><span class="av" style="background-image:url('${esc(s.thumb)}')"></span><span class="body"><span class="name">${esc(s.title)}</span></span><span class="gchip ${gn.length ? '' : 'none'}" role="button" data-gset="${s.id}">${esc(gn.join(', ') || '그룹 없음')}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></button>`; };
+    return `<button class="item orow ${sel.has(s.id) ? 'on' : ''} ${s.off ? 'off' : ''}" data-sel="${s.id}"><span class="chk">${ic.chk}</span><span class="av" style="background-image:url('${esc(s.thumb)}')"></span><span class="body"><span class="name">${esc(s.title)}</span></span>${s.off ? '' : `<span class="ubtn" role="button" data-unsub="${s.id}">구독 해제</span>`}<span class="gchip ${gn.length ? '' : 'none'}" role="button" data-gset="${s.id}">${esc(gn.join(', ') || '그룹 없음')}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span></button>`; };
   return `<div class="head"><div class="row"><button class="pill" data-act="${gid ? 'backg' : 'back'}" style="border:0;padding:0">닫기</button><h1 style="font-size:18px;text-align:center">채널 분류</h1><button class="pill" data-act="selall" style="border:0;padding:0">전체 선택</button></div>
     <div class="seg" style="padding:6px 0 16px">${segs.map(s => `<button class="pill" data-f="${s[0]}" style="${s[0] === f ? 'background:var(--gold);color:var(--gold-ink);border-color:var(--gold);font-weight:700' : ''}">${s[1]}</button>`).join('')}</div></div>
   <div class="main" style="padding-bottom:${sel.size ? 0 : 24}px">${secs.map(x => (x.name ? `<div class="fsec"><h2>${esc(x.name)}</h2><span class="n">${x.list.length}</span></div>` : '') + x.list.map(row).join('')).join('') || '<div class="center"><span class="vs">분류할 채널이 없습니다</span></div>'}
@@ -1651,6 +1655,7 @@ $app.addEventListener('input', e => { if (e.target.id === 'q') { view.q = e.targ
 $app.addEventListener('click', e => {
   if (pressed) { pressed = false; return; }
   const op = e.target.closest('[data-open]'); if (op) return openChannel(op.dataset.open);
+  const ub = e.target.closest('[data-unsub]'); if (ub) { const id = ub.dataset.unsub; return choose(subOf(id)?.title || '', [['y', '구독 해제', 'danger']], '', () => { sel.delete(id); toggleSub(id); }); }   // 채널 분류: 줄에서 바로 구독 해제
   const gc = e.target.closest('[data-gset]'); if (gc) return groupDlg([gc.dataset.gset]);   // 채널 분류: 줄의 그룹 칩
   const dl = e.target.closest('[data-del],[data-rev]');   // 새 영상 화면, 그룹 화면의 지우기·되살리기
   if (dl) { const v = feedOf(known()).find(x => x.vid === (dl.dataset.del || dl.dataset.rev)); if (v) (dl.dataset.del ? delVids : revVids)([v]); return; }
